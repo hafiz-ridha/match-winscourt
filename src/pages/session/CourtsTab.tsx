@@ -34,7 +34,7 @@ function Lobby({ ctx, onTab }: { ctx: Ctx; onTab: (t: string) => void }) {
   return (
     <div className="stack">
       <div className="card hero stack">
-        <CourtArt sport={s.sport} teamSize={s.teamSize} players={false} />
+        <CourtArt sport={s.sport} teamSize={s.teamSize} />
         <div className="row-between">
           <div>
             <div className="small mute">Menunggu pemain</div>

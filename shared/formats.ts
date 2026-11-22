@@ -48,7 +48,7 @@ export const MAX_COURTS: Record<Sport, number> = { badminton: 4, padel: 1 };
 
 export const defaultRules = (sport: Sport): ScoreRules =>
   sport === 'badminton'
-    ? { kind: 'rally', target: 21, games: 6, gamesMode: 'total', deuce: 'golden', serveEvery: 4 }
+    ? { kind: 'rally', target: 15, games: 6, gamesMode: 'total', deuce: 'golden', serveEvery: 4 }
     : { kind: 'points', target: 21, games: 6, gamesMode: 'total', deuce: 'golden', serveEvery: 4 };
 
 export const defaultSettings = (): SessionSettings => ({

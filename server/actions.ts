@@ -80,7 +80,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
         if (s.sport === 'badminton') r.kind = 'rally';
         else if (r.kind === 'rally') r.kind = 'points';
         r.target = Math.max(0, Math.min(99, Number(r.target) || 0));
-        if (r.kind === 'rally' && r.target < 5) r.target = 21;
+        if (r.kind === 'rally' && r.target < 5) r.target = 15;
         r.games = Math.max(1, Math.min(30, Number(r.games) || 6));
         s.rules = r;
       }

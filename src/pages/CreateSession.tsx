@@ -152,7 +152,7 @@ function Form({ initial, manual }: { initial: Booking; manual: boolean }) {
             ))}
           </div>
           <div className="court-stage">
-            <CourtArt key={mSport} sport={mSport} teamSize={singlesAllowed ? teamSize : 2} players={false} />
+            <CourtArt key={mSport} sport={mSport} teamSize={singlesAllowed ? teamSize : 2} />
           </div>
           <label className="field">
             <span className="label">Tanggal main</span>

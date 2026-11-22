@@ -41,8 +41,15 @@ function finishCurrent(s: Session) {
 const ev = (seq: string): Side[] => seq.split('').map((c) => (c === 'a' ? 'a' : 'b'));
 const match = (events: Side[]): Match => ({ id: 'm', court: 0, a: ['x'], b: ['y'], events, status: 'live' });
 
-test('rally badminton: target 21 dengan selisih 2', () => {
+test('rally badminton: default target 15', () => {
   const r = defaultRules('badminton');
+  assert.equal(r.target, 15);
+  assert.equal(computeScore(match(ev('a'.repeat(15) + 'b'.repeat(9))), r).done, true);
+  assert.equal(computeScore(match(ev('a'.repeat(14) + 'b'.repeat(14) + 'a')), r).done, false);
+});
+
+test('rally badminton: target 21 dengan selisih 2', () => {
+  const r = { ...defaultRules('badminton'), target: 21 };
   assert.equal(computeScore(match(ev('a'.repeat(21) + 'b'.repeat(19))), r).done, true);
   const m2 = match([...ev('a'.repeat(20)), ...ev('b'.repeat(20)), 'a']);
   assert.equal(computeScore(m2, r).done, false);

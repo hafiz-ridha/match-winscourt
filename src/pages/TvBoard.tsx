@@ -53,7 +53,7 @@ export function TvBoard() {
 
       {s.status === 'draft' && (
         <div className="court-card stack center" style={{ padding: 60 }}>
-          <div style={{ width: "min(720px, 100%)", margin: "0 auto" }}><CourtArt sport={s.sport} teamSize={s.teamSize} players={false} glow /></div>
+          <div style={{ width: "min(720px, 100%)", margin: "0 auto" }}><CourtArt sport={s.sport} teamSize={s.teamSize} glow /></div>
           <h2 style={{ fontSize: 36 }}>Sebentar lagi mulai</h2>
           <p className="mute">{s.players.filter((p) => p.status === 'active').length} pemain siap</p>
         </div>
