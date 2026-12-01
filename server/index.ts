@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
+import { scryptSync, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
 import { courtLabels, defaultRules, defaultSettings, formatInfo, MANUAL_RETENTION_DAYS, MAX_COURTS } from '../shared/formats.ts';
 import type { Booking, FormatId, Gender, Level, Session } from '../shared/types.ts';
 import { maskPhone, normalizeName, normalizePhone, uid } from '../shared/util.ts';
@@ -450,6 +450,36 @@ api.post('/s/:slug/join', (req, res) => {
   playerTokens.create(t, s.id, playerId);
   save(s);
   res.json({ token: t, playerId, session: publicSession(s) });
+});
+
+/* ---------------- Layar Tayang: tablet / TV jadi papan skor lewat kode 6 angka ---------------- */
+
+/** Kode pasangan layar → sesi & lapangan (null = semua lapangan). Berlaku 10 menit, boleh dipakai banyak layar. */
+const displayCodes = new Map<string, { slug: string; court: number | null; exp: number }>();
+const DISPLAY_TTL = 10 * 60_000;
+
+api.post('/s/:slug/display-code', (req, res) => {
+  const s = loadSession(req.params.slug);
+  if (!roleFor(req, s).referee) throw new HttpError(403, 'Hanya host atau wasit yang bisa membuat kode layar');
+  const raw = req.body?.court;
+  const court = raw === null || raw === undefined || raw === '' ? null : Math.floor(Number(raw));
+  if (court !== null && !(court >= 0 && court < s.courts)) throw new HttpError(400, 'Lapangan tidak ditemukan');
+  const now = Date.now();
+  for (const [k, v] of displayCodes) if (v.exp < now) displayCodes.delete(k);
+  let code = '';
+  do code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  while (displayCodes.has(code));
+  displayCodes.set(code, { slug: s.slug, court, exp: now + DISPLAY_TTL });
+  res.json({ code, court, expiresAt: now + DISPLAY_TTL });
+});
+
+api.get('/display/:code', (req, res) => {
+  const code = String(req.params.code).replace(/\D/g, '');
+  rateLimit(`disp:${req.ip ?? 'x'}`);
+  const v = displayCodes.get(code);
+  if (!v || v.exp < Date.now()) throw new HttpError(404, 'Kode tidak ditemukan atau sudah kedaluwarsa. Minta kode baru dari HP pengelola.');
+  attempts.delete(`disp:${req.ip ?? 'x'}`);
+  res.json({ slug: v.slug, court: v.court });
 });
 
 api.delete('/s/:slug', (req, res) => {

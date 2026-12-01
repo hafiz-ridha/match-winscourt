@@ -227,3 +227,33 @@ export function scoreSummary(st: ScoreState, r: ScoreRules): string {
   }
   return `${st.a}-${st.b}`;
 }
+
+/**
+ * Label momen penting untuk papan skor layar besar (Layar Tayang):
+ * MATCH POINT, DEUCE (badminton seri di ujung game / padel 40-40), GOLDEN POINT, ADVANTAGE, GAME POINT.
+ * null = tidak ada momen khusus.
+ */
+export function scoreCallout(st: ScoreState, r: ScoreRules): { label: string; side: Side | null } | null {
+  if (st.done) return null;
+  if (r.kind === 'rally') {
+    if (st.matchPoint) return { label: 'MATCH POINT', side: st.matchPoint };
+    if (st.a === st.b && st.a >= st.target - 1) return { label: 'DEUCE', side: null };
+    return null;
+  }
+  if (r.kind === 'points') return st.matchPoint ? { label: 'MATCH POINT', side: st.matchPoint } : null;
+  // games / sets: berdasarkan label poin game berjalan.
+  const ga = st.gameA;
+  const gb = st.gameB;
+  if (!ga || !gb || st.tiebreak) return null;
+  if (ga === '40' && gb === '40') return r.deuce === 'golden' ? { label: 'GOLDEN POINT', side: null } : { label: 'DEUCE', side: null };
+  const ahead: Side | null = ga === 'AD' ? 'a' : gb === 'AD' ? 'b' : ga === '40' && gb !== '40' ? 'a' : gb === '40' && ga !== '40' ? 'b' : null;
+  if (!ahead) return null;
+  // Menang game ini mengakhiri match (games: jumlah/target game; sets: tidak dihitung di sini).
+  if (r.kind === 'games') {
+    const mine = ahead === 'a' ? st.a : st.b;
+    const total = st.a + st.b;
+    const ends = r.gamesMode === 'race' ? mine + 1 >= r.games : total + 1 >= r.games;
+    if (ends) return { label: 'MATCH POINT', side: ahead };
+  }
+  return { label: ga === 'AD' || gb === 'AD' ? 'ADVANTAGE' : 'GAME POINT', side: ahead };
+}

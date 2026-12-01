@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { CourtDisplay } from './CourtDisplay.tsx';
 import { courtNow, currentRound, roundDone } from '../../shared/engine.ts';
 import { formatInfo } from '../../shared/formats.ts';
 import { matchScore, playerStandings } from '../../shared/standings.ts';
@@ -13,6 +14,7 @@ import { courtName, shortCourt, teamNames } from './session/helpers.ts';
 /** Papan skor untuk TV/proyektor di lounge Wins Court. */
 export function TvBoard() {
   const { slug = '' } = useParams();
+  const [params] = useSearchParams();
   const { session: s } = useLiveSession(slug);
   const now = useNow(1000);
   const [panel, setPanel] = useState(0);
@@ -20,7 +22,11 @@ export function TvBoard() {
     const t = setInterval(() => setPanel((p) => (p + 1) % 2), 15_000);
     return () => clearInterval(t);
   }, []);
+  useScreenMode();
   if (!s) return <Loader />;
+  const one = params.get('court');
+  const courtIdx = one === null ? NaN : Number(one);
+  if (Number.isInteger(courtIdx) && courtIdx >= 0 && courtIdx < s.courts) return <CourtDisplay s={s} court={courtIdx} />;
   const cur = currentRound(s);
   const nows = Array.from({ length: s.courts }, (_, c) => courtNow(s, c));
   const onCourt = new Set(nows.flatMap((n) => (n ? [n.match.id] : [])));
@@ -126,4 +132,33 @@ export function TvBoard() {
       </div>
     </div>
   );
+}
+
+/**
+ * Layar Tayang: ketuk sekali → layar penuh; layar tidak mati sendiri selama halaman terbuka
+ * (Wake Lock, diminta ulang saat tab kembali terlihat).
+ */
+function useScreenMode() {
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null;
+    const wake = async () => {
+      try {
+        lock = (await (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen')) ?? null;
+      } catch {
+        /* tidak didukung */
+      }
+    };
+    const onVis = () => document.visibilityState === 'visible' && wake();
+    const full = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    };
+    wake();
+    document.addEventListener('visibilitychange', onVis);
+    document.addEventListener('click', full);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('click', full);
+      lock?.release().catch(() => {});
+    };
+  }, []);
 }

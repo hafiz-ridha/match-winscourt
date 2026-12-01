@@ -12,6 +12,7 @@ import { LocalReferee } from './pages/LocalReferee.tsx';
 import { TvBoard } from './pages/TvBoard.tsx';
 import { Join } from './pages/Join.tsx';
 import { Admin } from './pages/Admin.tsx';
+import { DisplayPair } from './pages/DisplayPair.tsx';
 // AI Match Analysis dimuat terpisah (berat) hanya saat dibuka.
 const Analysis = lazy(() => import('./pages/Analysis.tsx').then((m) => ({ default: m.Analysis })));
 
@@ -56,6 +57,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/s/:slug/gabung" element={<Join />} />
           <Route path="/wasit-lokal" element={<LocalReferee />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/layar" element={<DisplayPair />} />
           <Route
             path="/analisis"
             element={

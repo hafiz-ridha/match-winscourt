@@ -250,3 +250,21 @@ test('team americano: pasangan tetap tidak pernah berpisah', () => {
   const pair = (id: string) => s.players.find((p) => p.id === id)!.pair;
   for (const r of s.rounds) for (const m of r.matches) assert.equal(pair(m.a[0]), pair(m.a[1]));
 });
+
+test('layar tayang: label MATCH POINT, DEUCE & GAME POINT', async () => {
+  const { scoreCallout } = await import('../shared/scoring.ts');
+  const r = defaultRules('badminton'); // target 15
+  const at = (a: number, b: number) => computeScore(match(ev('a'.repeat(a) + 'b'.repeat(b))), r);
+  assert.equal(scoreCallout(at(5, 3), r), null);
+  assert.deepEqual(scoreCallout(at(14, 10), r), { label: 'MATCH POINT', side: 'a' });
+  assert.deepEqual(scoreCallout(at(14, 14), r), { label: 'DEUCE', side: null });
+  assert.deepEqual(scoreCallout(at(15, 14), r), { label: 'MATCH POINT', side: 'a' });
+  assert.equal(scoreCallout(at(15, 10), r), null); // selesai
+  const pg = { ...defaultRules('padel'), kind: 'games' as const, games: 6, gamesMode: 'total' as const, deuce: 'golden' as const };
+  // 3-0 game lalu 40-0 → game point (belum match point: total game 3+1 < 6)
+  const g = (seq: string) => computeScore(match(ev(seq)), pg);
+  assert.deepEqual(scoreCallout(g('aaaa'.repeat(3) + 'aaa'), pg), { label: 'GAME POINT', side: 'a' });
+  assert.deepEqual(scoreCallout(g('aaabbb'), pg), { label: 'GOLDEN POINT', side: null });
+  // 5 game selesai (total), game ke-6 di 40-15 → match point
+  assert.deepEqual(scoreCallout(g('aaaa'.repeat(5) + 'aaab'), pg), { label: 'MATCH POINT', side: 'a' });
+});

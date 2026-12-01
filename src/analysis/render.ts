@@ -30,6 +30,10 @@ export interface ExportStyle {
   speed: boolean;
   /** Label jenis pukulan: di panel atas (di bawah Pukulan | Reli) atau di dalam video di atas pemain. */
   shotPos: 'panel' | 'video';
+  /** Cek VAR: tayangan ulang momen smes (gerak lambat, lapangan 3D, angka). */
+  var?: 'off' | 'var' | 'cinema';
+  /** Pukulan yang disorot Cek VAR (id); kosong = otomatis (smes tercepat). */
+  varHit?: string | null;
 }
 
 /** Waktu (detik) frame ekspor yang sedang digambar — untuk animasi halus 30 fps. */
@@ -587,7 +591,7 @@ function drawBall(ctx: CanvasRenderingContext2D, r: Result, f0: number, frac: nu
 }
 
 const bounceCache = new WeakMap<Hit[], Bounce[]>();
-function bouncesOf(r: Result): Bounce[] {
+export function bouncesOf(r: Result): Bounce[] {
   let b = bounceCache.get(r.hits);
   if (!b) {
     b = detectBounces(r.frames, r.shuttle, r.hits, r.sport);
@@ -845,7 +849,12 @@ function smoothAt(t: Track, ff: number): SmoothFrame | null {
 }
 
 /** Overlay di atas video. (ox, oy, w, h) = area video di kanvas. */
+/** Posisi area video pada frame ekspor terakhir (untuk efek yang menempel ke pemain, mis. Cek VAR). */
+let videoRect = { x: 0, y: 0, w: 1, h: 1 };
+export const lastVideoRect = () => videoRect;
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, r: Result, fi: number, ox: number, oy: number, w: number, h: number, o: OverlayOpts = {}) {
+  videoRect = { x: ox, y: oy, w, h };
   const P = (p: Pt) => ({ x: ox + p.x * w, y: oy + p.y * h });
   const u = Math.max(10, w / 70);
   ctx.save();

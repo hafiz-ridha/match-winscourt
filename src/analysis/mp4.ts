@@ -5,6 +5,7 @@
  *  - Index (moov) di depan file ("faststart"), bukan MP4 terfragmentasi
  * Frame digambar satu per satu (bukan rekaman real-time), jadi hasil tidak terpotong walau HP lambat.
  */
+import { drawVarFrame, varPlan } from './var.ts';
 import { drawExportFrame, frameAt, type Result } from './render.ts';
 import { seek } from './vision.ts';
 
@@ -92,11 +93,17 @@ export async function exportMp4(opts: {
   const t0 = r.start;
   const dur = Math.max(0.5, opts.end - t0);
   const total = Math.max(1, Math.round(dur * FPS));
+  // Cek VAR: tayangan ulang momen smes disisipkan sesudah smesnya (lihat var.ts).
+  const plan = varPlan(r, opts.end);
+  const insAt = plan ? Math.min(total, Math.max(0, Math.round((plan.tInsert - t0) * FPS))) : -1;
+  const insLen = plan ? plan.frames.length : 0;
+  const outTotal = total + insLen;
 
   const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
 
   // Audio: AAC hanya bila browser mendukung encoder-nya.
-  const pcm = await sourceAudio(opts.src, t0, t0 + total / FPS);
+  const pcm0 = await sourceAudio(opts.src, t0, t0 + total / FPS);
+  const pcm = pcm0 && plan ? withSilence(pcm0, insAt / FPS, insLen / FPS) : pcm0;
   let aac = false;
   if (pcm && typeof AudioEncoder !== 'undefined') {
     try {
@@ -145,24 +152,68 @@ export async function exportMp4(opts: {
     });
 
     const usPerFrame = 1e6 / FPS;
+    // Nomor frame keluaran (bertambah juga selama sisipan Cek VAR).
+    let out = 0;
+    const encode = () => {
+      const frame = new VideoFrame(canvas, { timestamp: Math.round(out * usPerFrame), duration: Math.round(usPerFrame) });
+      venc.encode(frame, { keyFrame: out % (FPS * 2) === 0 });
+      frame.close();
+      out++;
+    };
     const emit = (i: number) => {
       const t = t0 + i / FPS;
       drawExportFrame(ctx, video, r, frameAt(r, t), layout, opts.showKcal, t);
-      const frame = new VideoFrame(canvas, { timestamp: Math.round(i * usPerFrame), duration: Math.round(usPerFrame) });
-      venc.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
-      frame.close();
+      encode();
+    };
+    // Sisipan Cek VAR: dibuat dari video kedua (seek per frame) supaya pemutaran utama tidak terganggu.
+    let inserted = !plan;
+    let inserting = false;
+    const video2 = document.createElement('video');
+    if (plan) {
+      holder.appendChild(video2);
+      video2.muted = true;
+      video2.playsInline = true;
+      video2.preload = 'auto';
+      video2.src = opts.src;
+    }
+    const doInsert = async () => {
+      if (inserted || !plan) return;
+      inserted = true;
+      inserting = true;
+      try {
+        if (video2.readyState < 2) await new Promise<void>((res) => video2.addEventListener('loadeddata', () => res(), { once: true }));
+        let lastT = -1;
+        for (const f of plan.frames) {
+          if (opts.signal.cancelled) throw new Error('Dibatalkan');
+          if (failure) throw failure;
+          if (Math.abs(f.t - lastT) > 1e-4) {
+            await seekExact(video2, Math.min(f.t, opts.end - 0.01));
+            lastT = f.t;
+          }
+          drawVarFrame(ctx, video2, r, f, plan, layout, opts.showKcal);
+          encode();
+          while (venc.encodeQueueSize > 6) await new Promise((res) => setTimeout(res, 4));
+          if (out % 6 === 0) opts.onProgress(out / outTotal);
+        }
+      } finally {
+        inserting = false;
+      }
     };
     const v = video as RVFCVideo & { requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number; presentedFrames: number }) => void) => number };
 
     let noFrames = false;
+    let streamed = false;
+    /** Frame keluaran utama berikutnya (dipakai juga untuk sisa frame sesudah sisipan di ujung video). */
+    let next = 0;
     if (v.requestVideoFrameCallback) {
+      streamed = true;
       // Video diputar; tiap frame yang benar-benar tampil ditangkap lalu dipetakan ke frame keluaran 30 fps
       // berdasarkan waktu medianya → tanpa frame dobel/terlewat akibat seek, dan frame pertama bukan hitam.
       await seekExact(video, t0);
       // ½× sejak awal: dekoder sempat menyiapkan tiap frame (awal video tidak ada frame terlewat/dobel).
       let rate = 0.5;
       video.playbackRate = rate;
-      let next = 0;
+      next = 0;
       let lastPresented = -1;
       await new Promise<void>((resolve, reject) => {
         let finished = false;
@@ -184,6 +235,7 @@ export async function exportMp4(opts: {
             finish();
           }
           else if (failure) finish(failure);
+          else if (inserting) lastProgress = performance.now();
           else if (video.paused && !video.ended && next < total) video.play().catch(() => {});
           else if (performance.now() - lastProgress > 6000) finish(new Error('Pemutaran video macet. Biarkan layar tetap menyala lalu coba lagi.'));
         }, 500);
@@ -198,10 +250,26 @@ export async function exportMp4(opts: {
           lastPresented = meta.presentedFrames;
           const m = meta.mediaTime - t0;
           // Tulis semua frame keluaran yang waktunya sudah dicapai frame sumber ini.
-          while (next < total && next / FPS <= m + 0.5 / FPS) emit(next++);
-          if (next % 6 === 0) opts.onProgress(next / total);
+          while (next < total && next / FPS <= m + 0.5 / FPS) {
+            if (!inserted && next >= insAt) break;
+            emit(next++);
+          }
+          if (next % 6 === 0) opts.onProgress(out / outTotal);
+          // Tiba di titik sisipan Cek VAR: jeda pemutaran, buat tayangan ulang, lalu lanjut.
+          if (!inserted && next >= insAt) {
+            video.pause();
+            doInsert()
+              .then(() => {
+                if (finished) return;
+                lastProgress = performance.now();
+                video.play().catch(() => {});
+                v.requestVideoFrameCallback!(onFrame);
+              })
+              .catch((e) => finish(e instanceof Error ? e : new Error(String(e))));
+            return;
+          }
           if (next >= total || meta.mediaTime >= opts.end - 0.001) {
-            while (next < total) emit(next++); // sisa (ujung video) memakai frame terakhir
+            while (next < total && (inserted || next < insAt)) emit(next++); // sisa (ujung video) memakai frame terakhir
             return finish();
           }
           // Antrean encoder penuh: jeda sebentar supaya tidak ada frame yang terlewat.
@@ -215,7 +283,7 @@ export async function exportMp4(opts: {
         v.requestVideoFrameCallback!(onFrame);
         video.addEventListener('ended', () => {
           if (finished) return;
-          while (next < total) emit(next++);
+          while (next < total && (inserted || next < insAt)) emit(next++);
           finish();
         }, { once: true });
         video.play().catch(() => finish(new Error('Video tidak bisa diputar untuk dibuat ulang')));
@@ -228,10 +296,21 @@ export async function exportMp4(opts: {
       for (let i = 0; i < total; i++) {
         if (opts.signal.cancelled) throw new Error('Dibatalkan');
         if (failure) throw failure;
+        if (!inserted && i >= insAt) await doInsert();
         await go(video, Math.min(t0 + i / FPS, opts.end - 0.01));
         emit(i);
         while (venc.encodeQueueSize > 6) await new Promise((res) => setTimeout(res, 4));
-        if (i % 3 === 0) opts.onProgress((i + 1) / total);
+        if (i % 3 === 0) opts.onProgress(out / outTotal);
+      }
+    }
+    // Smes di ujung video: sisipan dibuat sekarang, lalu sisa frame sesudahnya lewat seek.
+    if (!inserted) {
+      await doInsert();
+      if (streamed && !noFrames) {
+        for (; next < total; next++) {
+          await seekExact(video, Math.min(t0 + next / FPS, opts.end - 0.01));
+          emit(next);
+        }
       }
     }
     await venc.flush();
@@ -244,7 +323,7 @@ export async function exportMp4(opts: {
         error: (e) => (aerr = e instanceof Error ? e : new Error(String(e))),
       });
       aenc.configure({ codec: 'mp4a.40.2', sampleRate: pcm.sampleRate, numberOfChannels: 2, bitrate: 128_000 });
-      const len = Math.min(pcm.data[0].length, Math.round((total / FPS) * pcm.sampleRate));
+      const len = Math.min(pcm.data[0].length, Math.round((outTotal / FPS) * pcm.sampleRate));
       const step = 4096;
       for (let k = 0; k < len; k += step) {
         const n = Math.min(step, len - k);
@@ -265,7 +344,7 @@ export async function exportMp4(opts: {
     return {
       blob: new Blob([target.buffer], { type: 'video/mp4' }),
       mime: 'video/mp4',
-      info: { width: W, height: H, fps: FPS, videoCodec: opts.codec, audio: aac && !!pcm, duration: total / FPS },
+      info: { width: W, height: H, fps: FPS, videoCodec: opts.codec, audio: aac && !!pcm, duration: outTotal / FPS },
     };
   } finally {
     try {
@@ -277,4 +356,21 @@ export async function exportMp4(opts: {
     video.removeAttribute('src');
     video.load();
   }
+}
+
+/** Sisipkan jeda senyap `dur` detik pada posisi `at` detik (audio tetap sinkron dengan sisipan Cek VAR). */
+function withSilence(pcm: { data: Float32Array[]; sampleRate: number }, at: number, dur: number) {
+  const sr = pcm.sampleRate;
+  const k = Math.max(0, Math.min(pcm.data[0].length, Math.round(at * sr)));
+  const n = Math.round(dur * sr);
+  const data = pcm.data.map((ch) => {
+    const outCh = new Float32Array(ch.length + n);
+    outCh.set(ch.subarray(0, k), 0);
+    // Turun pelan 40 ms sebelum jeda (tanpa bunyi "klik").
+    const fade = Math.min(k, Math.round(0.04 * sr));
+    for (let i = 0; i < fade; i++) outCh[k - fade + i] *= 1 - i / fade;
+    outCh.set(ch.subarray(k), k + n);
+    return outCh;
+  });
+  return { data, sampleRate: sr };
 }

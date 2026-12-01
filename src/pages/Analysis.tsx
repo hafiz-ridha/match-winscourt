@@ -33,6 +33,7 @@ import {
 } from '../analysis/core.ts';
 import { DEFAULT_STYLE, drawExportFrame, speedsOf, drawMiniCourt, drawOverlay, exportVideo, frameAt, PLAYER_COLORS, recorderMime, type ExportStyle, type Ranking, type Result } from '../analysis/render.ts';
 import { exportMp4, mp4Codec, type Mp4Info } from '../analysis/mp4.ts';
+import { drawVarFrame, pickVarHit, varPlan } from '../analysis/var.ts';
 import { detectFps, downloadHeavy, farTileCount, FrameProcessor, heavyReady, loadEngine, removeHeavy, seek, type Engine } from '../analysis/vision.ts';
 import { audioOnsets } from '../analysis/audio.ts';
 import { Back, Ball, Download, Info, Share, Shuttle, Swap } from '../components/Icons.tsx';
@@ -1770,6 +1771,7 @@ function ResultStep({
         />
         <StylePreview src={src} r={styled} layout={layout} showKcal={showKcal} />
         <VideoStyleEditor vs={vs} setV={setV} sport={r.sport} hq={hq} />
+        <VarEditor r={r} vs={vs} setV={setV} />
         <Switch on={showKcal} onChange={setShowKcal} label="Tampilkan kalori" hint="Perkiraan dari jarak lari & berat badan" />
         <button type="button" className="btn btn-ghost btn-xs" style={{ alignSelf: 'flex-start' }} onClick={() => setV(hq ? DEFAULT_STYLE : { ...DEFAULT_STYLE, ball: 'off' })}>
           Kembalikan gaya bawaan
@@ -1974,6 +1976,8 @@ function loadStyle(hq: boolean): ExportStyle {
 function saveStyle(s: ExportStyle, hq: boolean) {
   const prev = readSaved();
   const next: SavedStyle = hq ? { ...s, ballNormal: prev.ballNormal } : { ...s, ball: prev.ball ?? DEFAULT_STYLE.ball, ballNormal: s.ball };
+  // Pukulan yang disorot Cek VAR khusus video ini → tidak diingat untuk video lain.
+  delete next.varHit;
   try {
     localStorage.setItem(STYLE_KEY, JSON.stringify(next));
   } catch {
@@ -2103,6 +2107,13 @@ function StylePreview({ src, r, layout, showKcal }: { src: string; r: Result; la
   const t1 = r.frames[r.frames.length - 1]?.t ?? t0;
   const [t, setT] = useState(() => Math.min(t1, (r.hits[0]?.t ?? t0 + 0.5) + 0.12));
   const [ready, setReady] = useState(false);
+  // Pratinjau Cek VAR: frame beku analisis (lapangan 3D + angka) di pukulan yang disorot.
+  const varOn = !!r.style?.var && r.style.var !== 'off';
+  const [varView, setVarView] = useState(false);
+  const plan = useMemo(() => (varOn ? varPlan(r, t1 + 1) : null), [r, varOn, t1]);
+  useEffect(() => {
+    if (!varOn) setVarView(false);
+  }, [varOn]);
 
   const draw = useCallback(() => {
     const v = video.current;
@@ -2112,8 +2123,10 @@ function StylePreview({ src, r, layout, showKcal }: { src: string; r: Result; la
     const H = layout === 'portrait' ? 1280 : 720;
     if (c.width !== W) c.width = W;
     if (c.height !== H) c.height = H;
-    drawExportFrame(c.getContext('2d')!, v, r, frameAt(r, t), layout, showKcal, t);
-  }, [r, layout, showKcal, t, ready]);
+    const ctx = c.getContext('2d')!;
+    if (varView && plan) drawVarFrame(ctx, v, r, { phase: 'freeze', t: plan.hit.t, p: 0.8 }, plan, layout, showKcal);
+    else drawExportFrame(ctx, v, r, frameAt(r, t), layout, showKcal, t);
+  }, [r, layout, showKcal, t, ready, varView, plan]);
 
   useEffect(() => {
     const v = video.current;
@@ -2135,6 +2148,20 @@ function StylePreview({ src, r, layout, showKcal }: { src: string; r: Result; la
   const nextHit = r.hits.find((h) => h.t > t + 0.2) ?? r.hits[0];
   return (
     <div className="stack an-preview-wrap" style={{ gap: 8 }}>
+      {plan && (
+        <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
+          <button
+            type="button"
+            className={`btn btn-xs ${varView ? 'btn-dark' : 'btn-ghost'}`}
+            onClick={() => {
+              if (!varView) setT(plan.hit.t);
+              setVarView(!varView);
+            }}
+          >
+            {varView ? '✓ Pratinjau Cek VAR' : 'Lihat pratinjau Cek VAR'}
+          </button>
+        </div>
+      )}
       <canvas ref={canvas} className={`an-style-preview ${layout}`} />
       <video ref={video} src={src} muted playsInline preload="auto" className="an-hidden-video" />
       <input type="range" min={t0} max={t1} step={1 / 15} value={t} onChange={(e) => setT(Number(e.target.value))} aria-label="Waktu pratinjau" />
@@ -2232,6 +2259,54 @@ function HeavyModel() {
             Hapus dari HP
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Cek VAR: pengaturan ---------------- */
+
+/** Pilihan tayangan ulang momen smes (Cek VAR / Sinematik) & pukulan yang disorot. */
+function VarEditor({ r, vs, setV }: { r: Result; vs: ExportStyle; setV: (p: Partial<ExportStyle>) => void }) {
+  const ball = r.sport === 'padel' ? 'bola' : 'kok';
+  const speeds = useMemo(() => speedsOf(r), [r]);
+  const auto = useMemo(() => pickVarHit({ ...r, style: { ...vs, varHit: null } }), [r, vs]);
+  const mode = vs.var ?? 'off';
+  const list = [...r.hits].sort((a, b) => a.t - b.t);
+  return (
+    <div className="stack an-style" style={{ gap: 8 }}>
+      <div className="stack" style={{ gap: 6 }}>
+        <span className="label">Momen smes · Cek VAR</span>
+        <OptChips
+          value={mode}
+          onChange={(v) => setV({ var: v })}
+          options={[
+            { v: 'off', label: 'Mati' },
+            { v: 'var', label: 'Cek VAR' },
+            { v: 'cinema', label: 'Sinematik' },
+          ]}
+        />
+        <span className="tiny mute">
+          Tayangan ulang ala siaran TV: video melambat dan berhenti tepat saat raket kena {ball}, lapangan jadi 3D dengan posisi pemain, titik jatuh &
+          kecepatan, lalu smes dilepas gerak lambat. Video jadi ±7 detik lebih panjang. Angka = perkiraan AI.
+        </span>
+      </div>
+      {mode !== 'off' && list.length > 0 && (
+        <label className="field">
+          <span className="label">Pukulan yang disorot</span>
+          <select className="select" value={vs.varHit ?? ''} onChange={(e) => setV({ varHit: e.target.value || null })}>
+            <option value="">Otomatis{auto ? ` · ${mmss(auto.t)} ${shotLabel(r.sport, auto.type)} ${r.names[auto.player] ?? ''}` : ''}</option>
+            {list.map((h) => {
+              const sp = speeds.get(h.id);
+              return (
+                <option key={h.id} value={h.id}>
+                  {mmss(h.t)} · {shotLabel(r.sport, h.type)} · {r.names[h.player] ?? ''}
+                  {sp ? ` · ${Math.round(sp.kmh)} km/j` : ''}
+                </option>
+              );
+            })}
+          </select>
+        </label>
       )}
     </div>
   );

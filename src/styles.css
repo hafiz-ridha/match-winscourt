@@ -2874,3 +2874,435 @@ input[type='range'] {
     animation: none;
   }
 }
+
+/* =====================================================================
+ * Layar Tayang — papan skor satu lapangan (tablet / TV / proyektor)
+ * ===================================================================== */
+.cd {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background:
+    radial-gradient(60vw 50vh at 50% 110%, rgba(198, 255, 61, 0.14), rgba(198, 255, 61, 0) 70%),
+    radial-gradient(40vw 40vh at 100% 0%, rgba(43, 197, 138, 0.14), rgba(43, 197, 138, 0) 70%),
+    #0b1210;
+  color: #fff;
+  font-family: var(--display);
+  overflow: hidden;
+  user-select: none;
+  cursor: pointer;
+}
+.cd-top {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  padding: 2.2vh 3vw 0;
+}
+.cd-court {
+  display: flex;
+  align-items: center;
+  gap: 0.8vw;
+  font-weight: 800;
+  font-size: clamp(20px, 4vh, 44px);
+  letter-spacing: -0.02em;
+}
+.cd-dot {
+  width: 1.4vh;
+  height: 1.4vh;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 0 rgba(198, 255, 61, 0.6);
+  animation: cdPulse 1.6s ease-out infinite;
+}
+.cd-session {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: clamp(12px, 2vh, 22px);
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cd-clock {
+  font-size: clamp(16px, 3.2vh, 36px);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.cd-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 3vw 1.8vh;
+  font-size: clamp(11px, 1.8vh, 18px);
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.75);
+}
+.cd-hint {
+  font-family: var(--font);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.35);
+}
+:fullscreen .cd-hint {
+  display: none;
+}
+
+/* Skor berjalan: dua tim berdampingan, angka raksasa. */
+.cd-live {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 2vw;
+  padding: 9vh 3vw 2vh;
+}
+.cd-team {
+  position: relative;
+  height: 100%;
+  border-radius: 4vh;
+  padding: 3vh 2vw;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  justify-items: center;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+  min-width: 0;
+}
+.cd-team.a {
+  --tc: var(--mint);
+}
+.cd-team.b {
+  --tc: var(--lime);
+}
+.cd-team.serving {
+  border-color: color-mix(in srgb, var(--tc) 70%, transparent);
+  background: color-mix(in srgb, var(--tc) 9%, transparent);
+}
+.cd-team.hot {
+  box-shadow: 0 0 0 4px var(--lime), 0 0 60px -10px var(--lime);
+}
+.cd-names {
+  text-align: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.cd-name {
+  font-weight: 800;
+  font-size: clamp(18px, 4.6vh, 56px);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cd-score {
+  font-weight: 800;
+  font-size: clamp(96px, 36vh, 520px);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: var(--tc);
+  animation: cdPop 0.45s var(--ease);
+}
+.cd-sub {
+  font-size: clamp(16px, 3.4vh, 40px);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.cd-serve {
+  min-height: clamp(22px, 4vh, 44px);
+  display: flex;
+  align-items: center;
+  gap: 0.6vw;
+  font-size: clamp(13px, 2.4vh, 26px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--tc);
+}
+.cd-mid {
+  display: grid;
+  justify-items: center;
+  gap: 1vh;
+}
+.cd-vs {
+  font-size: clamp(20px, 5vh, 60px);
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.35);
+}
+.cd-target {
+  font-family: var(--font);
+  font-size: clamp(11px, 1.8vh, 18px);
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: -1vh;
+}
+.cd-sets {
+  display: grid;
+  gap: 0.6vh;
+  font-size: clamp(14px, 2.8vh, 32px);
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.7);
+}
+/* Label momen: MATCH POINT / DEUCE / GAME. */
+.cd-call {
+  position: absolute;
+  left: 50%;
+  top: 1.2vh;
+  transform: translateX(-50%);
+  padding: 1vh 3vw;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: clamp(18px, 4.6vh, 56px);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  animation: cdCall 1.2s var(--ease) infinite alternate;
+}
+.cd-call.match {
+  background: var(--lime);
+  color: var(--on-lime);
+  box-shadow: 0 0 60px -6px var(--lime);
+}
+.cd-call.deuce {
+  background: #fff;
+  color: var(--text);
+}
+.cd-call.game {
+  background: var(--mint);
+  color: #062b1d;
+}
+
+/* Pemenang */
+.cd-win {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.6vh;
+  text-align: center;
+  padding: 2vh 4vw;
+}
+.cd-win-label {
+  font-size: clamp(16px, 3.4vh, 40px);
+  letter-spacing: 0.3em;
+  color: var(--lime);
+  font-weight: 800;
+}
+.cd-win-names {
+  font-size: clamp(32px, 10vh, 130px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  animation: cdPop 0.6s var(--ease);
+}
+.cd-win-score {
+  font-size: clamp(40px, 14vh, 180px);
+  font-weight: 800;
+  color: var(--lime);
+  line-height: 1;
+}
+.cd-win-vs {
+  font-family: var(--font);
+  font-size: clamp(14px, 2.8vh, 32px);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Berikutnya / kosong + klasemen */
+.cd-next {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3vh;
+  padding: 2vh 4vw;
+  text-align: center;
+}
+.cd-next-label {
+  font-size: clamp(14px, 3vh, 34px);
+  letter-spacing: 0.24em;
+  font-weight: 800;
+  color: var(--lime);
+}
+.cd-next-teams {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 3vw;
+  font-size: clamp(24px, 7vh, 90px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.cd-next-teams span {
+  font-size: 0.5em;
+  color: rgba(255, 255, 255, 0.4);
+}
+.cd-next-wait {
+  font-family: var(--font);
+  font-size: clamp(14px, 2.6vh, 30px);
+  color: rgba(255, 255, 255, 0.65);
+}
+.cd-rank {
+  width: min(900px, 90vw);
+  display: grid;
+  gap: 1vh;
+  padding: 2.4vh 2.4vw;
+  border-radius: 3vh;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cd-rank-title {
+  text-align: left;
+  font-size: clamp(13px, 2.2vh, 24px);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 800;
+}
+.cd-rank-row {
+  display: grid;
+  grid-template-columns: 5vh 1fr auto;
+  align-items: center;
+  gap: 1.4vw;
+  font-size: clamp(16px, 3.4vh, 40px);
+  font-weight: 700;
+  text-align: left;
+}
+.cd-rank-no {
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.5);
+}
+.cd-rank-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Tablet tegak: tim bertumpuk atas-bawah. */
+@media (orientation: portrait) {
+  .cd-live {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 1.2vh;
+    padding: 7vh 4vw 1.5vh;
+    min-height: 0;
+  }
+  .cd-team {
+    padding: 1.6vh 4vw;
+    min-height: 0;
+  }
+  .cd-mid {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 1.5vw;
+  }
+  .cd-target {
+    margin-top: 0;
+  }
+  .cd-score {
+    font-size: clamp(80px, 17vh, 360px);
+  }
+  .cd-next-teams {
+    grid-template-columns: 1fr;
+  }
+}
+@keyframes cdPop {
+  from {
+    transform: scale(0.82);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes cdCall {
+  from {
+    transform: translateX(-50%) scale(1);
+  }
+  to {
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+@keyframes cdPulse {
+  to {
+    box-shadow: 0 0 0 1.6vh rgba(198, 255, 61, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd-score,
+  .cd-call,
+  .cd-dot,
+  .cd-win-names {
+    animation: none;
+  }
+}
+
+/* Halaman /layar (masukkan kode) & lembar Layar Tayang di menu Atur. */
+.pair-card {
+  max-width: 520px;
+  margin: 4vh auto 0;
+  width: 100%;
+}
+.pair-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--text);
+  color: var(--lime);
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+}
+.pair-input {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.4em;
+  text-align: center;
+  padding: 18px 12px 18px calc(12px + 0.4em);
+}
+.cast-box {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.cast-qr {
+  width: 150px;
+  height: 150px;
+  border-radius: 14px;
+  background: #fff;
+}
+.cast-qr-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 12px;
+  color: var(--mute);
+  border: 1px dashed var(--hairline);
+}
+.cast-url {
+  font-size: 15px;
+  word-break: break-all;
+}
+.cast-code {
+  font-family: var(--display);
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.cast-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+@media (max-width: 380px) {
+  .cast-box {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+}

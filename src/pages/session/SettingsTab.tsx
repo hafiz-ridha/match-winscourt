@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { formatInfo, formatsFor, isManualBooking, MANUAL_RETENTION_DAYS, manualExpiry } from '../../../shared/formats.ts';
 import type { FormatId, ScoreRules, SessionSettings } from '../../../shared/types.ts';
 import { fmtDate, fmtTime } from '../../../shared/util.ts';
-import { api } from '../../api.ts';
+import QRCode from 'qrcode';
+import { api, useNow } from '../../api.ts';
 import { Download, Lock, Tv } from '../../components/Icons.tsx';
 import { RulesEditor, SettingsEditor } from '../../components/RulesEditor.tsx';
 import { Seg, Sheet, useRun } from '../../components/ui.tsx';
-import { exportCsv, type Ctx } from './helpers.ts';
+import { courtName, exportCsv, type Ctx } from './helpers.ts';
 
 export function SettingsTab({ ctx }: { ctx: Ctx }) {
+  const [cast, setCast] = useState(false);
   const { s } = ctx;
   const nav = useNavigate();
   const { run, busy } = useRun();
@@ -114,8 +116,11 @@ export function SettingsTab({ ctx }: { ctx: Ctx }) {
 
       <div className="card stack">
         <h3>Alat</h3>
+        <button className="btn btn-primary btn-block" onClick={() => setCast(true)}>
+          <Tv size={18} /> Layar Tayang: tablet / TV jadi papan skor
+        </button>
         <a className="btn btn-ghost btn-block" href={`/s/${s.slug}/tv`} target="_blank" rel="noreferrer">
-          <Tv size={18} /> Buka papan skor TV
+          <Tv size={18} /> Buka papan skor TV di perangkat ini
         </a>
         <button className="btn btn-ghost btn-block" onClick={() => exportCsv(s)}>
           <Download size={18} /> Unduh CSV
@@ -169,6 +174,81 @@ export function SettingsTab({ ctx }: { ctx: Ctx }) {
           Hapus permanen
         </button>
       </Sheet>
+      <CastSheet s={ctx.s} open={cast} onClose={() => setCast(false)} />
     </div>
+  );
+}
+
+/** Layar Tayang: QR + kode 6 angka untuk menjadikan tablet / TV papan skor (semua lapangan atau satu). */
+function CastSheet({ s, open, onClose }: { s: Ctx['s']; open: boolean; onClose: () => void }) {
+  const [court, setCourt] = useState<number | null>(0);
+  const [nonce, setNonce] = useState(0);
+  const [data, setData] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const now = useNow(1000);
+  useEffect(() => {
+    if (!open) return;
+    let off = false;
+    setData(null);
+    setQr(null);
+    setError(null);
+    api
+      .displayCode(s.slug, court)
+      .then(async (d) => {
+        if (off) return;
+        setData(d);
+        const url = `${location.origin}/layar?c=${d.code}`;
+        setQr(await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: '#0E1714', light: '#FFFFFF' } }));
+      })
+      .catch((e) => !off && setError((e as Error).message));
+    return () => {
+      off = true;
+    };
+  }, [open, court, s.slug, nonce]);
+  const left = data ? Math.max(0, data.expiresAt - now) : 0;
+  const expired = !!data && left <= 0;
+  return (
+    <Sheet open={open} onClose={onClose} title="Layar Tayang">
+      <div className="stack">
+        <p className="small mute">Jadikan tablet, TV, monitor, laptop, atau proyektor sebagai papan skor. Skor dihitung di HP seperti biasa, layar ikut berubah langsung.</p>
+        <div className="minichips">
+          <button type="button" className={court === null ? 'on' : ''} onClick={() => setCourt(null)}>
+            Semua lapangan
+          </button>
+          {Array.from({ length: s.courts }, (_, i) => (
+            <button key={i} type="button" className={court === i ? 'on' : ''} onClick={() => setCourt(i)}>
+              {courtName(s, i)}
+            </button>
+          ))}
+        </div>
+        {error && <div className="banner banner-danger small">{error}</div>}
+        {!error && (
+          <div className="cast-box">
+            {qr && !expired ? <img src={qr} alt="QR Layar Tayang" className="cast-qr" /> : <div className="cast-qr cast-qr-empty">{expired ? 'Kode kedaluwarsa' : 'Membuat kode…'}</div>}
+            <div className="stack" style={{ gap: 6 }}>
+              <span className="label">Atau buka di tablet / TV</span>
+              <b className="cast-url">{location.host}/layar</b>
+              <span className="label">lalu ketik kode</span>
+              <div className="cast-code num">{data && !expired ? `${data.code.slice(0, 3)} ${data.code.slice(3)}` : '––– –––'}</div>
+              <span className="tiny mute">{data && !expired ? `Berlaku ${Math.ceil(left / 60_000)} menit lagi · bisa dipakai banyak layar` : ''}</span>
+            </div>
+          </div>
+        )}
+        {expired && (
+          <button className="btn btn-ghost btn-block" onClick={() => setNonce((n) => n + 1)}>
+            Buat kode baru
+          </button>
+        )}
+        <ol className="tiny mute cast-steps">
+          <li>Scan QR dengan kamera tablet, atau ketik kodenya.</li>
+          <li>Ketuk layar tablet sekali untuk layar penuh, taruh di dekat kursi wasit.</li>
+          <li>Hitung skor di HP seperti biasa. Deuce, match point, pemenang, sampai klasemen tampil sendiri.</li>
+        </ol>
+        <a className="btn btn-ghost btn-sm" href={`/s/${s.slug}/tv${court === null ? '' : `?court=${court}`}`} target="_blank" rel="noreferrer">
+          Lihat tampilannya di perangkat ini
+        </a>
+      </div>
+    </Sheet>
   );
 }
