@@ -344,6 +344,17 @@ function EditPlayer({ ctx, p, onClose }: { ctx: Ctx; p: Player; onClose: () => v
         </button>
       </div>
       <div className="field">
+        <span className="label">Gender</span>
+        <Seg
+          value={p.gender}
+          onChange={(v) => patch({ gender: v })}
+          options={[
+            { v: 'M', label: '♂ Putra' },
+            { v: 'F', label: '♀ Putri' },
+          ]}
+        />
+      </div>
+      <div className="field">
         <span className="label">Avatar</span>
         <AvatarPicker value={avatarOf(p)} gender={p.gender} disabled={busy} onChange={(v) => patch({ avatar: v })} />
       </div>
@@ -361,17 +372,6 @@ function EditPlayer({ ctx, p, onClose }: { ctx: Ctx; p: Player; onClose: () => v
       <div className="field">
         <span className="label">Level</span>
         <Seg value={p.level} onChange={(v) => patch({ level: v })} options={LEVELS.map((l) => ({ v: l.v as Level, label: l.name }))} />
-      </div>
-      <div className="field">
-        <span className="label">Gender</span>
-        <Seg
-          value={p.gender}
-          onChange={(v) => patch({ gender: v })}
-          options={[
-            { v: 'M', label: '♂ Putra' },
-            { v: 'F', label: '♀ Putri' },
-          ]}
-        />
       </div>
       {info.fixedPairs && s.teamSize === 2 && (
         <label className="field">
