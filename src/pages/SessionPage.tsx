@@ -100,6 +100,20 @@ export function SessionPage() {
       </div>
       </div>
 
+      {/* Pengunjung (belum masuk): ajakan gabung yang jelas, tepat di bawah judul sesi. */}
+      {live.role === 'viewer' && s.status !== 'finished' && (
+        <Link to={`/s/${s.slug}/gabung`} className="join-cta no-print">
+          <span className="join-cta-icon" aria-hidden>
+            <Users size={22} />
+          </span>
+          <span className="grow">
+            <b>Mau ikut main?</b>
+            <span>Pilih namamu atau daftar baru, lalu lihat jadwal mainmu.</span>
+          </span>
+          <span className="btn btn-dark btn-sm join-cta-btn">Gabung sekarang</span>
+        </Link>
+      )}
+
       {tab === 'courts' && <CourtsTab ctx={ctx} onTab={(t) => setTab(t as Tab)} />}
       {tab === 'players' && <PlayersTab ctx={ctx} />}
       {tab === 'rank' && <RankTab ctx={ctx} />}

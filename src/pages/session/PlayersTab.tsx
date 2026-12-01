@@ -61,6 +61,12 @@ export function ShareCard({ ctx }: { ctx: Ctx }) {
         </button>
       </div>
       {isHost && (
+        <p className="tiny mute">
+          Tombol <b>Gabung</b> hanya tampil untuk pemain. Di HP ini kamu masuk sebagai host, jadi untuk melihat tampilan pemain buka link di HP lain atau
+          jendela penyamaran (incognito).
+        </p>
+      )}
+      {isHost && (
         <div className="row wrap">
           <button className="btn btn-ghost btn-sm" onClick={async () => (await copyText(refereeUrl(s))) && toast('Link wasit disalin. Hanya untuk wasit!')}>
             <Whistle size={16} /> Salin link wasit
