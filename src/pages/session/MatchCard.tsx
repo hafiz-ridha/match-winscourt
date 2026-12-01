@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { matchScore, requiresWinner } from '../../../shared/standings.ts';
 import type { Match, Session } from '../../../shared/types.ts';
 import { MatchCourt } from '../../components/MatchCourt.tsx';
-import { Court, Edit, Whistle } from '../../components/Icons.tsx';
+import { Court, Edit, Tv, Whistle } from '../../components/Icons.tsx';
+import { CastSheet } from './SettingsTab.tsx';
 import { Sheet, useRun } from '../../components/ui.tsx';
 import { courtName, isMine, nameOf, type Ctx } from './helpers.ts';
 
@@ -12,6 +13,7 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
   const sc = matchScore(s, m);
   const [quick, setQuick] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [cast, setCast] = useState(false);
   const { run, busy } = useRun();
   const started = m.status !== 'scheduled' || m.events.length > 0;
   const winA = m.status === 'done' && sc.winner === 'a';
@@ -99,6 +101,11 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
               <Whistle size={16} /> Jadi wasit (lokal)
             </Link>
           )}
+          {canScore && m.status !== 'done' && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setCast(true)} aria-label={`Layar Tayang ${courtName(s, m.court)}`} title="Layar Tayang: tablet / TV jadi papan skor lapangan ini">
+              <Tv size={16} />
+            </button>
+          )}
           {isHost && m.status !== 'done' && (
             <button className="btn btn-ghost btn-sm" onClick={() => setEdit(true)} aria-label="Ubah pemain">
               <Edit size={16} />
@@ -118,6 +125,7 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
       )}
       <QuickScore ctx={ctx} m={m} open={quick} onClose={() => setQuick(false)} />
       {isHost && <EditMatch ctx={ctx} m={m} open={edit} onClose={() => setEdit(false)} />}
+      {canScore && <CastSheet s={s} open={cast} onClose={() => setCast(false)} initialCourt={m.court} />}
     </div>
   );
 }

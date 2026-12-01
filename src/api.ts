@@ -208,3 +208,13 @@ export function useNow(ms = 1000) {
   }, [ms]);
   return now;
 }
+
+/** Sembunyikan animasi lapangan (chibi) di papan skor → tampil skor saja. Diingat di perangkat ini. */
+export function useHideCourt(): [boolean, (v: boolean) => void] {
+  const [hide, setHide] = useState(() => auth.pref('hideCourt') === '1');
+  const set = (v: boolean) => {
+    setHide(v);
+    auth.setPref('hideCourt', v ? '1' : '0');
+  };
+  return [hide, set];
+}

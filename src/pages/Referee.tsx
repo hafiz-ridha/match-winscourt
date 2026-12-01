@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { busyPlayers, courtNow } from '../../shared/engine.ts';
 import { requiresWinner } from '../../shared/standings.ts';
 import type { Match, Session, Side } from '../../shared/types.ts';
-import { api, auth, useLiveSession } from '../api.ts';
+import { api, auth, useHideCourt, useLiveSession } from '../api.ts';
 import { Back, Whistle } from '../components/Icons.tsx';
 import { ScoreBoard } from '../components/ScoreBoard.tsx';
 import { MatchCourt } from '../components/MatchCourt.tsx';
-import { Brand, Loader, useToast } from '../components/ui.tsx';
+import { Brand, CourtToggle, Loader, useToast } from '../components/ui.tsx';
 import { courtName, teamNames } from './session/helpers.ts';
 
 type Act = { type: string; matchId: string; side?: Side; target?: number };
@@ -46,6 +46,8 @@ function pickMatch(s: Session, matchId: string | null, court: number): Match | u
 }
 
 export function Referee() {
+  const [hideCourt, setHideCourt] = useHideCourt();
+  const focus = useFocusMode();
   const { slug = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const key = params.get('key');
@@ -141,6 +143,54 @@ export function Referee() {
     flush();
   };
 
+  const roundN = m ? s?.rounds.find((r) => r.matches.some((x) => x.id === m.id))?.n : undefined;
+  const board = m ? (
+      <ScoreBoard
+        sport={s.sport}
+        rules={s.rules}
+        match={m}
+        namesA={teamNames(s, m.a)}
+        namesB={teamNames(s, m.b)}
+        readOnly={!canScore || m.status === 'done' || (busy.length > 0 && m.events.length === 0)}
+        requireWinner={requiresWinner(s)}
+        onPoint={(side) => push({ type: 'point', matchId: m.id, side })}
+        onMinus={(side) => push({ type: 'minus', matchId: m.id, side })}
+        onUndo={() => push({ type: 'undo', matchId: m.id })}
+        onServer={(side) => push({ type: 'server', matchId: m.id, side })}
+        onSwap={() => push({ type: 'swap', matchId: m.id })}
+        onReset={() => push({ type: 'reset', matchId: m.id })}
+        onTarget={(target) => push({ type: 'target', matchId: m.id, target })}
+        onFinish={() => {
+          push({ type: 'finishMatch', matchId: m.id });
+          toast('Skor disimpan');
+          const next = new URLSearchParams(params);
+          next.delete('m');
+          setParams(next, { replace: true });
+        }}
+      />
+  ) : null;
+
+  // Mode fokus layar penuh: hanya skor besar, tombol aksi & wasit suara.
+  if (focus.on && m && board && s?.status === 'running')
+    return (
+      <div className="ref-focus">
+        <div className="ref-focus-bar">
+          <span>
+            <b>{courtName(s, m.court)}</b>
+            <span className="mute">
+              {roundN ? ` · Ronde ${roundN}` : ''}
+              {m.stage ? ` · ${m.stage}` : ''}
+            </span>
+          </span>
+          {offline && <span className="chip chip-warn tiny">Offline</span>}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={focus.exit}>
+            Keluar layar penuh ✕
+          </button>
+        </div>
+        {board}
+      </div>
+    );
+
   return (
     <div className="app stack">
       <div className="topbar">
@@ -156,6 +206,14 @@ export function Referee() {
           <div className="tiny mute">{s.name}</div>
           <h2>Papan skor</h2>
         </div>
+        {m && s.status === 'running' && (
+          <button type="button" className="btn btn-dark btn-sm" onClick={focus.enter} title="Tampilkan skor & wasit suara saja, layar penuh">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+            Layar penuh
+          </button>
+        )}
       </div>
 
       {s.courts > 1 && (
@@ -194,11 +252,15 @@ export function Referee() {
       ) : (
         <>
           <div className="row-between small">
-            <b>{courtName(s, m.court)}</b>
-            <span className="mute">
-              Ronde {s.rounds.find((r) => r.matches.some((x) => x.id === m.id))?.n}
-              {m.stage ? ` · ${m.stage}` : ''}
+            <span>
+              <b>{courtName(s, m.court)}</b>
+              <span className="mute">
+                {' '}
+                · Ronde {s.rounds.find((r) => r.matches.some((x) => x.id === m.id))?.n}
+                {m.stage ? ` · ${m.stage}` : ''}
+              </span>
             </span>
+            <CourtToggle hidden={hideCourt} onChange={setHideCourt} />
           </div>
           {busy.length > 0 && m.status === 'scheduled' && m.events.length === 0 && (
             <div className="banner banner-warn">
@@ -208,32 +270,12 @@ export function Referee() {
               </span>
             </div>
           )}
-          <div className="court-stage">
-            <MatchCourt s={s} m={m} />
-          </div>
-          <ScoreBoard
-            sport={s.sport}
-            rules={s.rules}
-            match={m}
-            namesA={teamNames(s, m.a)}
-            namesB={teamNames(s, m.b)}
-            readOnly={!canScore || m.status === 'done' || (busy.length > 0 && m.events.length === 0)}
-            requireWinner={requiresWinner(s)}
-            onPoint={(side) => push({ type: 'point', matchId: m.id, side })}
-            onMinus={(side) => push({ type: 'minus', matchId: m.id, side })}
-            onUndo={() => push({ type: 'undo', matchId: m.id })}
-            onServer={(side) => push({ type: 'server', matchId: m.id, side })}
-            onSwap={() => push({ type: 'swap', matchId: m.id })}
-            onReset={() => push({ type: 'reset', matchId: m.id })}
-            onTarget={(target) => push({ type: 'target', matchId: m.id, target })}
-            onFinish={() => {
-              push({ type: 'finishMatch', matchId: m.id });
-              toast('Skor disimpan');
-              const next = new URLSearchParams(params);
-              next.delete('m');
-              setParams(next, { replace: true });
-            }}
-          />
+          {!hideCourt && (
+            <div className="court-stage">
+              <MatchCourt s={s} m={m} />
+            </div>
+          )}
+          {board}
           {m.status === 'done' && (
             <button className="btn btn-dark btn-block" onClick={() => nav(`/s/${slug}`)}>
               Kembali ke lapangan
@@ -244,4 +286,40 @@ export function Referee() {
       <p className="tiny mute center">Ketuk angka atau tombol + untuk menambah poin. Skor tersinkron ke semua HP secara live.</p>
     </div>
   );
+}
+
+/**
+ * Mode fokus wasit: layar penuh browser (bila didukung; Safari iPhone tidak, tampilan fokus tetap
+ * jalan) + layar tidak mati sendiri. Keluar otomatis saat pengguna keluar dari layar penuh.
+ */
+function useFocusMode() {
+  const [on, setOn] = useState(false);
+  const lock = useRef<{ release(): Promise<void> } | null>(null);
+  const enter = useCallback(() => {
+    setOn(true);
+    window.scrollTo(0, 0);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
+      ?.request('screen')
+      .then((l) => (lock.current = l))
+      .catch(() => {});
+  }, []);
+  const exit = useCallback(() => {
+    setOn(false);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    lock.current?.release().catch(() => {});
+    lock.current = null;
+  }, []);
+  useEffect(() => {
+    const onFs = () => {
+      if (!document.fullscreenElement) {
+        setOn(false);
+        lock.current?.release().catch(() => {});
+        lock.current = null;
+      }
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+  return { on, enter, exit };
 }

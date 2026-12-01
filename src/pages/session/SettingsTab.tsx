@@ -180,8 +180,12 @@ export function SettingsTab({ ctx }: { ctx: Ctx }) {
 }
 
 /** Layar Tayang: QR + kode 6 angka untuk menjadikan tablet / TV papan skor (semua lapangan atau satu). */
-function CastSheet({ s, open, onClose }: { s: Ctx['s']; open: boolean; onClose: () => void }) {
-  const [court, setCourt] = useState<number | null>(0);
+export function CastSheet({ s, open, onClose, initialCourt = 0 }: { s: Ctx['s']; open: boolean; onClose: () => void; initialCourt?: number | null }) {
+  const [court, setCourt] = useState<number | null>(initialCourt);
+  // Dibuka dari kartu lapangan → langsung lapangan itu.
+  useEffect(() => {
+    if (open) setCourt(initialCourt);
+  }, [open, initialCourt]);
   const [nonce, setNonce] = useState(0);
   const [data, setData] = useState<{ code: string; expiresAt: number } | null>(null);
   const [qr, setQr] = useState<string | null>(null);

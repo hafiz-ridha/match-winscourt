@@ -5,10 +5,10 @@ import { courtNow, currentRound, roundDone } from '../../shared/engine.ts';
 import { formatInfo } from '../../shared/formats.ts';
 import { matchScore, playerStandings } from '../../shared/standings.ts';
 import { fmtDuration, fmtTime } from '../../shared/util.ts';
-import { useLiveSession, useNow } from '../api.ts';
+import { useHideCourt, useLiveSession, useNow } from '../api.ts';
 import { CourtArt } from '../components/CourtArt.tsx';
 import { MatchCourt } from '../components/MatchCourt.tsx';
-import { Loader } from '../components/ui.tsx';
+import { CourtToggle, Loader } from '../components/ui.tsx';
 import { courtName, shortCourt, teamNames } from './session/helpers.ts';
 
 /** Papan skor untuk TV/proyektor di lounge Wins Court. */
@@ -23,6 +23,7 @@ export function TvBoard() {
     return () => clearInterval(t);
   }, []);
   useScreenMode();
+  const [hideCourt, setHideCourt] = useHideCourt();
   if (!s) return <Loader />;
   const one = params.get('court');
   const courtIdx = one === null ? NaN : Number(one);
@@ -41,7 +42,8 @@ export function TvBoard() {
   const hide = s.settings.hideLeaderboard && s.status !== 'finished';
 
   return (
-    <div className="tv">
+    <div className={`tv${hideCourt ? ' tv-scores' : ''}`}>
+      <CourtToggle hidden={hideCourt} onChange={setHideCourt} className="tv-toggle" />
       <div className="row-between">
         <div>
           <div className="eyebrow" style={{ color: 'var(--lime-deep)' }}>
@@ -77,9 +79,7 @@ export function TvBoard() {
                     <b style={{ fontSize: 22 }}>{courtName(s, m.court)}</b>
                     <span className={`chip ${m.status === 'live' ? 'chip-lime' : ''}`}>{m.status === 'live' ? 'LIVE' : m.status === 'done' ? 'Selesai' : 'Siap'}</span>
                   </div>
-                  {m.status !== 'done' && (
-                    <MatchCourt s={s} m={m} />
-                  )}
+                  {m.status !== 'done' && !hideCourt && <MatchCourt s={s} m={m} />}
                   <div className="row-between" style={{ alignItems: 'center' }}>
                     <div style={{ fontSize: 24, fontWeight: 600, maxWidth: '35%' }}>{teamNames(s, m.a)}</div>
                     <div className="tvscore">
