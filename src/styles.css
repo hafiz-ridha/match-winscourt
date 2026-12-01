@@ -1133,7 +1133,7 @@ details.adv[open] summary .chev {
 }
 .tv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: 20px;
 }
 .tv .court-card {
@@ -3531,5 +3531,94 @@ input[type='range'] {
   }
   .ref-focus .side .bignum {
     font-size: clamp(72px, 30vh, 180px);
+  }
+}
+
+/* Kartu lapangan: tepi gambar lapangan lurus dengan isi kartu, baris aksi rapi & sama tinggi. */
+.match .court-stage {
+  margin: 0;
+}
+.match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.match-actions > .btn {
+  min-height: 38px;
+}
+.match-actions > .grow {
+  flex: 1 1 0;
+  min-width: 84px;
+}
+.btn-icon {
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
+  flex: none;
+  justify-content: center;
+}
+/* Layar Tayang di layar sempit: isi tidak boleh melebar melebihi layar (teks panjang dipotong "…"). */
+.cd {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cd > * {
+  min-width: 0;
+}
+.cd-live > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .cd-session {
+    display: none;
+  }
+  .cd-top {
+    justify-content: space-between;
+  }
+}
+/* Aksi sekunder (AI Match Analysis, Koreksi skor) selalu baris sendiri, penuh. */
+.match-actions > .btn-sec {
+  flex: 1 1 100%;
+}
+@media (max-width: 360px) {
+  .match-actions {
+    gap: 6px;
+  }
+  .match-actions > .btn {
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .match-actions > .grow {
+    min-width: 72px;
+  }
+  .match-actions > .btn-icon {
+    padding: 0;
+  }
+}
+/* Papan TV dibuka di layar sempit (HP): ukuran menyesuaikan, tidak melebar. */
+.tv-grid > * {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .tv {
+    padding: 16px;
+    gap: 16px;
+  }
+  .tv > .row-between {
+    flex-wrap: wrap;
+  }
+  .tv h1 {
+    font-size: 30px !important;
+  }
+  .tv .tvscore {
+    font-size: clamp(48px, 16vw, 96px);
+  }
+  .tv .court-card .row-between > div:not(.tvscore) {
+    font-size: 16px !important;
+  }
+  .tv .court-card {
+    padding: 16px;
   }
 }

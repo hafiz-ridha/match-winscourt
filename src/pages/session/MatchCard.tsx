@@ -85,7 +85,7 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
         </div>
       )}
       {!compact && s.status === 'running' && (
-        <div className="row wrap">
+        <div className="match-actions">
           {canScore && m.status !== 'done' && (
             <>
               <Link className="btn btn-dark btn-sm grow" to={`/s/${s.slug}/wasit?m=${m.id}`}>
@@ -102,22 +102,22 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
             </Link>
           )}
           {canScore && m.status !== 'done' && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setCast(true)} aria-label={`Layar Tayang ${courtName(s, m.court)}`} title="Layar Tayang: tablet / TV jadi papan skor lapangan ini">
+            <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setCast(true)} aria-label={`Layar Tayang ${courtName(s, m.court)}`} title="Layar Tayang: tablet / TV jadi papan skor lapangan ini">
               <Tv size={16} />
             </button>
           )}
           {isHost && m.status !== 'done' && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setEdit(true)} aria-label="Ubah pemain">
+            <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setEdit(true)} aria-label="Ubah pemain">
               <Edit size={16} />
             </button>
           )}
           {isHost && m.status === 'done' && (
-            <button className="btn btn-ghost btn-xs" disabled={busy} onClick={() => run(() => ctx.act({ type: 'reopenMatch', matchId: m.id }))}>
+            <button className="btn btn-ghost btn-sm btn-sec" disabled={busy} onClick={() => run(() => ctx.act({ type: 'reopenMatch', matchId: m.id }))}>
               Koreksi skor
             </button>
           )}
           {(m.status === 'done' || m.status === 'live') && (
-            <Link className="btn btn-ghost btn-xs" to={`/analisis?s=${s.slug}&m=${m.id}`} title="AI Match Analysis untuk match ini (beta)">
+            <Link className="btn btn-ghost btn-sm btn-sec" to={`/analisis?s=${s.slug}&m=${m.id}`} title="AI Match Analysis untuk match ini (beta)">
               <Court size={14} /> AI Match Analysis
             </Link>
           )}
