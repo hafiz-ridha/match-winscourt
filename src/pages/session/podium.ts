@@ -9,6 +9,8 @@ export interface PodiumEntry {
   names: string[];
   /** Keterangan singkat: poin/menang, atau babak di turnamen. */
   stat: string;
+  /** Id pemain di entri ini (untuk avatar chibi): 1 pemain, 2 untuk tim, atau gabungan juara 3 bersama. */
+  members: string[];
 }
 
 export interface Podium {
@@ -25,11 +27,15 @@ const statOf = (s: Session, x: Standing) => {
   return s.settings.sortBy === 'wins' ? `${x.won} menang · selisih ${d}` : `${x.total} poin · ${x.won} menang`;
 };
 
+/** Id pemain dari id pemain atau id unit (tim tetap / unit turnamen). */
+const membersOf = (s: Session, id: string | null | undefined): string[] =>
+  !id ? [] : s.players.some((p) => p.id === id) ? [id] : (unitsOf(s).find((u) => u.id === id)?.members ?? []);
+
 const fromStandings = (s: Session, rows: Standing[]): PodiumEntry[] =>
   rows
     .filter((x) => x.played > 0)
     .slice(0, 3)
-    .map((x, i) => ({ rank: (i + 1) as 1 | 2 | 3, names: [x.name], stat: statOf(s, x) }));
+    .map((x, i) => ({ rank: (i + 1) as 1 | 2 | 3, names: [x.name], stat: statOf(s, x), members: membersOf(s, x.id) }));
 
 export function podiumOf(s: Session): Podium {
   const info = formatInfo(s.format);
@@ -44,16 +50,16 @@ export function podiumOf(s: Session): Podium {
     if (final) {
       const runnerUp = final.winner === final.unitA ? final.unitB : final.unitA;
       const list: PodiumEntry[] = [
-        { rank: 1, names: [name(final.winner)], stat: 'Juara turnamen' },
-        { rank: 2, names: [name(runnerUp)], stat: 'Finalis' },
+        { rank: 1, names: [name(final.winner)], stat: 'Juara turnamen', members: membersOf(s, final.winner) },
+        { rank: 2, names: [name(runnerUp)], stat: 'Finalis', members: membersOf(s, runnerUp) },
       ];
       const third = ms.find((m) => m.stage === 'Perebutan juara 3' && m.winner);
-      if (third) list.push({ rank: 3, names: [name(third.winner)], stat: 'Menang perebutan juara 3' });
+      if (third) list.push({ rank: 3, names: [name(third.winner)], stat: 'Menang perebutan juara 3', members: membersOf(s, third.winner) });
       else {
         const semiLosers = ms
           .filter((m) => m.stage === 'Semifinal' && m.winner && m.unitA && m.unitB)
           .map((m) => (m.winner === m.unitA ? m.unitB : m.unitA));
-        if (semiLosers.length) list.push({ rank: 3, names: semiLosers.map(name), stat: 'Semifinalis' });
+        if (semiLosers.length) list.push({ rank: 3, names: semiLosers.map(name), stat: 'Semifinalis', members: semiLosers.flatMap((u) => membersOf(s, u)) });
       }
       return { kind: teams ? 'team' : 'player', list };
     }
@@ -74,3 +80,9 @@ export function championText(p: Podium) {
   if (p.club) return p.club.winner ? `Klub ${p.club.winner}` : 'Seri';
   return p.list[0]?.names.join(' & ') ?? '—';
 }
+
+/** Paling banyak dua wajah per anak tangga: pemain, pasangan tim, atau satu wakil tiap juara 3 bersama. */
+export const podiumFaces = (e: PodiumEntry) => {
+  const m = e.members;
+  return e.names.length > 1 && m.length > 2 ? [m[0], m[Math.floor(m.length / 2)]] : m.slice(0, 2);
+};

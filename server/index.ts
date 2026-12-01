@@ -1,3 +1,4 @@
+import { avatarFits } from '../shared/avatars.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -434,14 +435,15 @@ api.post('/s/:slug/join', (req, res) => {
       if (!pinOk(pin, s.id + existing.id, existing.pinHash)) throw new HttpError(403, 'PIN salah. Lupa PIN? Minta host mereset.');
       attempts.delete(`${s.id}:${existing.id}`);
     } else {
-      // Pemain yang ditambahkan host mengklaim namanya dengan PIN baru.
+      // Pemain yang ditambahkan host mengklaim namanya dengan PIN baru (boleh sekalian memilih avatar).
       existing.pinHash = hashPin(pin, s.id + existing.id);
+      if (avatarFits(req.body?.avatar, existing.gender)) existing.avatar = req.body.avatar;
     }
     playerId = existing.id;
   } else {
     const gender: Gender = req.body?.gender === 'F' ? 'F' : 'M';
     const level = ([1, 2, 3, 4].includes(req.body?.level) ? req.body.level : 1) as Level;
-    const p = newPlayer(name, { gender, level, status: 'waitlist' });
+    const p = newPlayer(name, { gender, level, status: 'waitlist', avatar: req.body?.avatar });
     p.pinHash = hashPin(pin, s.id + p.id);
     s.players.push(p);
     playerId = p.id;

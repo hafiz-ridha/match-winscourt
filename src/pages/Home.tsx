@@ -396,7 +396,7 @@ function HeroCourt({ initial = 'badminton' }: { initial?: Sport }) {
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="court-stage">
-        <CourtArt key={sport} sport={sport} />
+        <CourtArt key={sport} sport={sport} randomAvatars />
       </div>
       <div className="sport-switch" role="radiogroup" aria-label="Pilih olahraga">
         {(['badminton', 'padel'] as Sport[]).map((sp) => (

@@ -1,3 +1,5 @@
+import { avatarOf } from '../../../shared/avatars.ts';
+import { ChibiAvatar } from '../../components/ChibiHead.tsx';
 import { useMemo } from 'react';
 import { formatInfo, isManualBooking, manualExpiry } from '../../../shared/formats.ts';
 import { fmtDate } from '../../../shared/util.ts';
@@ -7,7 +9,7 @@ import { Download, Share, Trophy } from '../../components/Icons.tsx';
 import { Medal } from '../../components/Medal.tsx';
 import { Confetti, useRun } from '../../components/ui.tsx';
 import { exportCsv, shareImage, type Ctx } from './helpers.ts';
-import { championText, podiumOf, type Podium as PodiumData, type PodiumEntry } from './podium.ts';
+import { championText, podiumFaces, podiumOf, type Podium as PodiumData, type PodiumEntry } from './podium.ts';
 import { StandingsTable } from './RankTab.tsx';
 
 export function Summary({ ctx }: { ctx: Ctx }) {
@@ -112,28 +114,29 @@ function PodiumCard({ s, podium, meta }: { s: Session; podium: PodiumData; meta:
         <p className="podium-empty">Belum ada pertandingan selesai.</p>
       ) : (
         <ol className={`podium${podium.list.length < 3 ? ' podium-few' : ''}`} aria-label={`Juara: ${championText(podium)}`}>
-          {order.map((e, i) => (e ? <PodiumStep key={e.rank} e={e} /> : <li key={`empty${i}`} className="podium-col empty" aria-hidden />))}
+          {order.map((e, i) => (e ? <PodiumStep key={e.rank} s={s} e={e} /> : <li key={`empty${i}`} className="podium-col empty" aria-hidden />))}
         </ol>
       )}
     </section>
   );
 }
 
-const initials = (name: string) =>
-  name
-    .split(/\s+|&/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('') || '?';
-
-function PodiumStep({ e }: { e: PodiumEntry }) {
+function PodiumStep({ s, e }: { s: Session; e: PodiumEntry }) {
+  const faces = podiumFaces(e)
+    .map((id) => s.players.find((p) => p.id === id))
+    .filter((p) => !!p);
   const label = e.rank === 1 ? 'Juara 1' : e.rank === 2 ? 'Juara 2' : e.names.length > 1 ? 'Juara 3 bersama' : 'Juara 3';
   return (
     <li className={`podium-col r${e.rank}`} value={e.rank}>
       <div className="podium-person">
         <div className="podium-avatar">
-          <span>{e.names.length > 1 ? '3' : initials(e.names[0])}</span>
+          <span className={`podium-faces n${Math.max(1, faces.length)}`}>
+            {faces.length ? (
+              faces.map((p) => <ChibiAvatar key={p.id} index={avatarOf(p)} band={p.gender === 'F' ? 'var(--mint)' : 'var(--lime)'} title={p.name} />)
+            ) : (
+              <ChibiAvatar index={0} />
+            )}
+          </span>
           <span className="podium-medal">
             <Medal rank={e.rank} size={e.rank === 1 ? 34 : 28} />
           </span>

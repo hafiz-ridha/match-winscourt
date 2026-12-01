@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AVATARS } from '../../shared/avatars.ts';
+import { ChibiHead, INK } from './ChibiHead.tsx';
 
 /**
  * Lapangan tampak atas yang menggambar sendiri, dengan pemain dan reli yang bergerak.
@@ -13,6 +15,8 @@ type Sport = 'badminton' | 'padel';
 export interface CourtPlayer {
   name: string;
   level?: number;
+  /** Indeks avatar chibi (shared/avatars.ts). Kosong = tampilan bawaan lapangan. */
+  avatar?: number;
 }
 
 const LEVEL = [
@@ -42,6 +46,8 @@ interface Props {
   /** Tim ditukar sisi oleh wasit. */
   swapped?: boolean;
   winner?: 'a' | 'b' | 'draw' | null;
+  /** Lapangan tanpa data pemain: tampilkan avatar chibi acak (berbeda setiap kali dimuat). */
+  randomAvatars?: boolean;
   /** Tampilkan pemain di lapangan (default true). */
   players?: boolean;
 }
@@ -208,7 +214,10 @@ export function CourtArt({
   serverPoints = 0,
   swapped = false,
   winner = null,
+  randomAvatars = false,
 }: Props) {
+  // 4 avatar acak yang berbeda (campuran putra & putri) untuk lapangan contoh.
+  const rnd = useMemo(() => (randomAvatars ? [...AVATARS.keys()].sort(() => Math.random() - 0.5).slice(0, 4) : null), [randomAvatars]);
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
   const size: 1 | 2 = sport === 'padel' ? (teamSize === 1 ? 1 : 2) : teamSize;
   // Sisi tampilan: A = kiri, B = kanan. Tukar sisi dari wasit membalik tim.
@@ -285,7 +294,7 @@ export function CourtArt({
                   )}
                   {won && <circle cx={p[0]} cy={p[1]} r="14" fill="var(--lime)" opacity="0.45" />}
                   <ellipse cx={p[0]} cy={p[1] + 11} rx="9.5" ry="2.6" fill="var(--text)" opacity="0.12" />
-                  <Chibi x={p[0]} y={p[1]} team={team} face={(side === 'A' ? 0 : 2) + i} facing={side === 'A' ? 1 : -1} sport={sport} ring={isServer} title={name ? cleanName(name) : undefined} />
+                  <Chibi x={p[0]} y={p[1]} team={team} face={(side === 'A' ? 0 : 2) + i} facing={side === 'A' ? 1 : -1} sport={sport} ring={isServer} title={name ? cleanName(name) : undefined} avatar={pl?.avatar ?? rnd?.[(side === 'A' ? 0 : 2) + i]} />
                   {isServer && (
                     <g>
                       <circle cx={p[0] + 9} cy={p[1] - 9} r="5" fill="var(--text)" />
@@ -455,8 +464,6 @@ function PadelLines() {
 
 /* ---------------- karakter pemain (chibi) ---------------- */
 
-const SKIN = '#fff3df';
-const INK = '#2f2622';
 const TEAM = { a: { band: 'var(--mint)', dark: '#1f8f64' }, b: { band: 'var(--lime)', dark: 'var(--lime-deep)' } };
 
 /**
@@ -464,9 +471,8 @@ const TEAM = { a: { band: 'var(--mint)', dark: '#1f8f64' }, b: { band: 'var(--li
  * pipi merona, 4 ekspresi bergantian, dan raket menghadap net (badminton: raket ramping, padel: paddle).
  * Ukuran ±24 unit; titik (x, y) = tengah kepala.
  */
-function Chibi({ x, y, team, face, facing, sport, ring, title }: { x: number; y: number; team: 'a' | 'b'; face: number; facing: 1 | -1; sport: Sport; ring?: boolean; title?: string }) {
+function Chibi({ x, y, team, face, facing, sport, ring, title, avatar }: { x: number; y: number; team: 'a' | 'b'; face: number; facing: 1 | -1; sport: Sport; ring?: boolean; title?: string; avatar?: number }) {
   const c = TEAM[team];
-  const f = face % 4;
   return (
     <g transform={`translate(${x} ${y}) scale(1.12)`}>
       {title && <title>{title}</title>}
@@ -489,51 +495,7 @@ function Chibi({ x, y, team, face, facing, sport, ring, title }: { x: number; y:
             </>
           )}
         </g>
-        {/* kepala */}
-        <ellipse cx="0" cy="0" rx="10.2" ry="9.2" fill={SKIN} stroke={ring ? 'var(--text)' : INK} strokeWidth={ring ? 1.6 : 1} />
-        {/* ikat kepala + simpul pita */}
-        <path d="M-9.6 -3.2 Q0 -7.4 9.6 -3.2 L9.2 -0.6 Q0 -4.8 -9.2 -0.6 Z" fill={c.band} stroke={INK} strokeWidth="0.7" />
-        <g transform={`scale(${-facing} 1)`}>
-          <path d="M9 -2.6 l4.2 -2.6 l-0.6 3.4 Z" fill={c.band} stroke={INK} strokeWidth="0.6" strokeLinejoin="round" />
-          <path d="M9 -1.8 l4 1.6 l-2.6 2 Z" fill={c.band} stroke={INK} strokeWidth="0.6" strokeLinejoin="round" />
-        </g>
-        {/* pipi */}
-        <ellipse cx="-5.6" cy="3.4" rx="1.9" ry="1.1" fill="#ff9aa2" opacity="0.65" />
-        <ellipse cx="5.6" cy="3.4" rx="1.9" ry="1.1" fill="#ff9aa2" opacity="0.65" />
-        {/* wajah: 4 ekspresi */}
-        <g transform={`translate(${facing * 0.8} 0)`} stroke={INK} strokeWidth="0.95" strokeLinecap="round" fill="none">
-          {f === 0 && (
-            <>
-              <path d="M-4.4 1.2 q1.2 -1.6 2.4 0" />
-              <path d="M2 1.2 q1.2 -1.6 2.4 0" />
-              <path d="M-1.4 3.6 q1.4 1.4 2.8 0" />
-            </>
-          )}
-          {f === 1 && (
-            <>
-              <circle cx="-3.1" cy="0.9" r="0.95" fill={INK} stroke="none" />
-              <path d="M2.1 1 h2.2" />
-              <path d="M-1.2 3.5 q1.2 1.1 2.4 0" />
-            </>
-          )}
-          {f === 2 && (
-            <>
-              <path d="M-4.6 -0.6 l2.2 0.7 M4.6 -0.6 l-2.2 0.7" />
-              <circle cx="-3.2" cy="1.4" r="0.9" fill={INK} stroke="none" />
-              <circle cx="3.2" cy="1.4" r="0.9" fill={INK} stroke="none" />
-              <path d="M-1 4 h2" />
-            </>
-          )}
-          {f === 3 && (
-            <>
-              <circle cx="-3.2" cy="1" r="1.05" fill={INK} stroke="none" />
-              <circle cx="3.2" cy="1" r="1.05" fill={INK} stroke="none" />
-              <circle cx="-2.85" cy="0.65" r="0.35" fill="#fff" stroke="none" />
-              <circle cx="3.55" cy="0.65" r="0.35" fill="#fff" stroke="none" />
-              <path d="M-1.5 3.4 q1.5 2 3 0 Z" fill="#e85d6a" strokeWidth="0.8" />
-            </>
-          )}
-        </g>
+        <ChibiHead preset={avatar == null ? null : AVATARS[avatar]} band={c.band} facing={facing} ring={ring} face={face} />
       </g>
     </g>
   );

@@ -1,6 +1,7 @@
 import { autoServer } from '../../shared/scoring.ts';
 import { matchScore } from '../../shared/standings.ts';
 import type { Match, Session, Side } from '../../shared/types.ts';
+import { avatarOf } from '../../shared/avatars.ts';
 import { CourtArt } from './CourtArt.tsx';
 
 /**
@@ -11,7 +12,7 @@ export function MatchCourt({ s, m, glow }: { s: Session; m: Match; glow?: boolea
   const sc = matchScore(s, m);
   const player = (id: string) => {
     const p = s.players.find((x) => x.id === id);
-    return { name: p?.name ?? '?', level: p?.level };
+    return { name: p?.name ?? '?', level: p?.level, avatar: p ? avatarOf(p) : undefined };
   };
   const server: Side = s.rules.kind === 'points' ? autoServer(m, s.rules) : (m.server ?? 'a');
   // Poin tim server menentukan servis dari kanan (genap) atau kiri (ganjil).

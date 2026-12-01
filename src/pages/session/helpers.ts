@@ -1,7 +1,9 @@
 import { formatInfo } from '../../../shared/formats.ts';
 import { matchScore, playerStandings, teamStandings } from '../../../shared/standings.ts';
+import { avatarOf } from '../../../shared/avatars.ts';
+import { chibiImage } from '../../components/ChibiHead.tsx';
 import { drawMedal } from '../../components/Medal.tsx';
-import { championText, podiumOf } from './podium.ts';
+import { championText, podiumFaces, podiumOf } from './podium.ts';
 import { scoreSummary } from '../../../shared/scoring.ts';
 import type { Match, Session } from '../../../shared/types.ts';
 import { fmtDate, fmtTime } from '../../../shared/util.ts';
@@ -126,6 +128,18 @@ export async function shareImage(s: Session) {
   g.font = F(600, 24, 'Inter, sans-serif');
   g.fillStyle = 'rgba(255,255,255,0.6)';
   g.fillText(pod.club ? (pod.club.winner ? `CLUB VS CLUB · KLUB ${pod.club.winner} MENANG (${pod.club.a}–${pod.club.b})` : `CLUB VS CLUB · SERI ${pod.club.a}–${pod.club.b}`) : 'JUARA SESI', W / 2, 330);
+  // Avatar chibi juara (gagal dimuat = tanpa avatar, gambar tetap jadi).
+  const faces = new Map<number, HTMLImageElement[]>();
+  await Promise.all(
+    pod.list.map(async (e) => {
+      const ps = podiumFaces(e).map((id) => s.players.find((p) => p.id === id)).filter((p) => !!p);
+      try {
+        faces.set(e.rank, await Promise.all(ps.map((p) => chibiImage(avatarOf(p), p.gender === 'F' ? '#2BC58A' : '#C6FF3D'))));
+      } catch {
+        faces.set(e.rank, []);
+      }
+    }),
+  );
   for (const e of pod.list) {
     const st = STEP[e.rank];
     const x = x0 + st.col * (colW + gap);
@@ -147,7 +161,20 @@ export async function shareImage(s: Session) {
     const names = e.names.length > 1 ? e.names : e.names[0].includes(' & ') ? e.names[0].split(' & ') : e.names;
     const two = names.length > 1;
     const medal = e.rank === 1 ? 104 : 86;
-    drawMedal(g, e.rank, x + colW / 2, top - (two ? 172 : 136) - medal / 2 + 40, medal);
+    const imgs = faces.get(e.rank) ?? [];
+    if (imgs.length) {
+      // Wajah juara di atas nama, medali kecil di pojok kanan bawah.
+      const A = e.rank === 1 ? 124 : 108;
+      const bottom = top - (two ? 128 : 92);
+      const cx = x + colW / 2;
+      if (imgs.length === 1) g.drawImage(imgs[0], cx - A / 2, bottom - A, A, A);
+      else {
+        const a2 = A * 0.74;
+        g.drawImage(imgs[0], cx - a2 * 0.92, bottom - a2 - 8, a2, a2);
+        g.drawImage(imgs[1], cx - a2 * 0.08, bottom - a2, a2, a2);
+      }
+      drawMedal(g, e.rank, cx + A * 0.42, bottom - medal * 0.22, medal * 0.55);
+    } else drawMedal(g, e.rank, x + colW / 2, top - (two ? 172 : 136) - medal / 2 + 40, medal);
     g.textBaseline = 'alphabetic';
     g.textAlign = 'center';
     g.fillStyle = '#fff';

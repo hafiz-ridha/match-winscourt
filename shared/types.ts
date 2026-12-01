@@ -34,6 +34,8 @@ export interface Player {
   pair?: string;
   club?: 'A' | 'B';
   guest?: boolean;
+  /** Avatar chibi pilihan pemain (indeks shared/avatars.ts). Kosong = avatar bawaan dari id. */
+  avatar?: number;
   joinedAt: number;
 }
 

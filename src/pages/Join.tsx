@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { LEVELS, levelName } from '../../shared/formats.ts';
 import type { Gender, Level, Player } from '../../shared/types.ts';
 import { api, auth, useLiveSession } from '../api.ts';
+import { avatarOf, avatarsFor } from '../../shared/avatars.ts';
+import { AvatarPicker } from '../components/ChibiHead.tsx';
 import { CourtArt } from '../components/CourtArt.tsx';
 import { Back } from '../components/Icons.tsx';
 import { Avatar, Brand, Loader, Seg, Sheet, SportChip, useRun } from '../components/ui.tsx';
@@ -35,6 +37,9 @@ export function Join() {
   const [claimPin, setClaimPin] = useState('');
   const [gender, setGender] = useState<Gender>('M');
   const [level, setLevel] = useState<Level>(1);
+  const randomAvatar = (g: Gender) => { const pool = avatarsFor(g); return pool[Math.floor(Math.random() * pool.length)]; };
+  const [avatar, setAvatar] = useState(() => randomAvatar('M'));
+  const [claimAvatar, setClaimAvatar] = useState(0);
   const { run, busy } = useRun();
 
   if (error && !s)
@@ -66,7 +71,7 @@ export function Join() {
   };
   const submitNew = (e: FormEvent) => {
     e.preventDefault();
-    join({ mode: 'new', name, pin, gender, level });
+    join({ mode: 'new', name, pin, gender, level, avatar });
   };
 
   return (
@@ -124,7 +129,7 @@ export function Join() {
           <div className="plist">
             {list.map((p) => (
               <div key={p.id} className="prow">
-                <Avatar name={p.name} gender={p.gender} />
+                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
                 <div className="grow">
                   <b className="small">{p.name}</b>
                   <div className="tiny mute">
@@ -148,6 +153,7 @@ export function Join() {
                     onClick={() => {
                       setClaim(p);
                       setClaimPin('');
+                      setClaimAvatar(avatarOf(p));
                     }}
                   >
                     Ini aku
@@ -198,12 +204,20 @@ export function Join() {
             <span className="label">Gender</span>
             <Seg
               value={gender}
-              onChange={setGender}
+              onChange={(g) => {
+                setGender(g);
+                setAvatar(randomAvatar(g));
+              }}
               options={[
                 { v: 'M', label: '♂ Putra' },
                 { v: 'F', label: '♀ Putri' },
               ]}
             />
+          </div>
+          <div className="field">
+            <span className="label">Pilih avatar</span>
+            <AvatarPicker value={avatar} onChange={setAvatar} gender={gender} />
+            <span className="hint">Avatar ini tampil di gambar lapangan dan papan skor. Bisa diganti nanti.</span>
           </div>
           <div className="field">
             <span className="label">Level kamu</span>
@@ -227,10 +241,14 @@ export function Join() {
       <Sheet open={!!claim} onClose={() => setClaim(null)} title={claim ? `Hai, ${claim.name}!` : ''}>
         <p className="small mute">Buat PIN 4 angka. PIN ini dipakai untuk masuk lagi ke sesi ini.</p>
         {pinInput(claimPin, setClaimPin, true)}
+        <div className="field">
+          <span className="label">Pilih avatar</span>
+          <AvatarPicker value={claimAvatar} onChange={setClaimAvatar} gender={claim?.gender} />
+        </div>
         <button
           className="btn btn-primary btn-block"
           disabled={busy || claimPin.length !== 4}
-          onClick={() => claim && join({ mode: 'claim', name: claim.name, pin: claimPin })}
+          onClick={() => claim && join({ mode: 'claim', name: claim.name, pin: claimPin, avatar: claimAvatar })}
         >
           Simpan PIN & masuk
         </button>

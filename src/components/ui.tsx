@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { levelName } from '../../shared/formats.ts';
+import { avatarOf } from '../../shared/avatars.ts';
 import type { Sport } from '../../shared/types.ts';
 import { Ball, Shuttle } from './Icons.tsx';
+import { ChibiAvatar } from './ChibiHead.tsx';
 import { isWide, onLayoutChange, setWide } from '../layout.ts';
 
 /* ---------- toast ---------- */
@@ -180,13 +182,13 @@ export function LevelBars({ level }: { level: number }) {
   );
 }
 
-export function Avatar({ name, gender }: { name: string; gender?: 'M' | 'F' }) {
-  const ini = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('');
-  return <span className={`avatar ${gender === 'F' ? 'f' : 'm'}`}>{ini || '?'}</span>;
+/** Avatar chibi pemain (pilihan sendiri, atau bawaan yang stabil dari id/nama). */
+export function Avatar({ name, gender, id, avatar }: { name: string; gender?: 'M' | 'F'; id?: string; avatar?: number }) {
+  return (
+    <span className={`avatar ${gender === 'F' ? 'f' : 'm'}`}>
+      <ChibiAvatar index={avatarOf({ id, name, gender, avatar })} band={gender === 'F' ? 'var(--mint)' : 'var(--lime)'} />
+    </span>
+  );
 }
 
 export function SportChip({ sport }: { sport: Sport }) {

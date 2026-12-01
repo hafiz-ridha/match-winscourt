@@ -1,3 +1,5 @@
+import { avatarOf } from '../../../shared/avatars.ts';
+import { AvatarPicker, ChibiAvatar } from '../../components/ChibiHead.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Link } from 'react-router-dom';
@@ -102,6 +104,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
   const { run, busy } = useRun();
   const [edit, setEdit] = useState<Player | null>(null);
   const [adding, setAdding] = useState(false);
+  const [pickAvatar, setPickAvatar] = useState(false);
   const info = formatInfo(s.format);
   const played = useMemo(() => new Map(playerStandings(s).map((x) => [x.id, x.played])), [s]);
   const waitlist = s.players.filter((p) => p.status === 'waitlist');
@@ -119,11 +122,23 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
     <div className="stack-lg wcols">
       {role === 'viewer' && <JoinCta ctx={ctx} />}
       {me && (
-        <div className="banner banner-lime">
-          <span>
+        <div className="banner banner-lime row" style={{ gap: 12 }}>
+          <span className="me-avatar">
+            <ChibiAvatar index={avatarOf(me)} size={44} band={me.gender === 'F' ? 'var(--mint)' : 'var(--lime)'} />
+          </span>
+          <span className="grow">
             Kamu terdaftar sebagai <b>{me.name}</b> · {STATUS_LABEL[me.status]} · {levelName(me.level)}
           </span>
+          <button className="btn btn-dark btn-xs" onClick={() => setPickAvatar(true)}>
+            Ganti avatar
+          </button>
         </div>
+      )}
+      {me && (
+        <Sheet open={pickAvatar} onClose={() => setPickAvatar(false)} title="Pilih avatarmu">
+          <p className="small mute">Avatar tampil di gambar lapangan, papan skor TV, dan daftar pemain.</p>
+          <AvatarPicker value={avatarOf(me)} gender={me.gender} disabled={busy} onChange={(v) => run(() => ctx.act({ type: 'setAvatar', id: me.id, avatar: v }), 'Avatar diganti')} />
+        </Sheet>
       )}
       <ShareCard ctx={ctx} />
 
@@ -147,7 +162,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
           <div className="plist">
             {waitlist.map((p) => (
               <div key={p.id} className="prow">
-                <Avatar name={p.name} gender={p.gender} />
+                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
                 <div className="grow">
                   <b className="small">{p.name}</b>
                   <div className="tiny mute">
@@ -244,7 +259,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
 function PlayerRow({ p, played, mine, clubs, onEdit }: { p: Player; played: number; mine: boolean; clubs: boolean; onEdit?: () => void }) {
   return (
     <div className="prow" style={mine ? { background: 'rgba(198,255,61,0.14)', borderRadius: 12, padding: '10px 6px' } : undefined}>
-      <Avatar name={p.name} gender={p.gender} />
+      <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
       <div className="grow">
         <div className="row" style={{ gap: 6 }}>
           <b className="small truncate">{p.name}</b>
@@ -327,6 +342,10 @@ function EditPlayer({ ctx, p, onClose }: { ctx: Ctx; p: Player; onClose: () => v
         <button className="btn btn-ghost" disabled={busy || name.trim() === p.name} onClick={() => patch({ name })}>
           Ubah
         </button>
+      </div>
+      <div className="field">
+        <span className="label">Avatar</span>
+        <AvatarPicker value={avatarOf(p)} gender={p.gender} disabled={busy} onChange={(v) => patch({ avatar: v })} />
       </div>
       <div className="field">
         <span className="label">Status kehadiran</span>

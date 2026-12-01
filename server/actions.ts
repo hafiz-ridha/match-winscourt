@@ -1,3 +1,4 @@
+import { avatarFits } from '../shared/avatars.ts';
 import { busyPlayers, currentRound, ensureRounds, initBracket, regenerateFuture, roundDone } from '../shared/engine.ts';
 import { formatInfo, MAX_COURTS } from '../shared/formats.ts';
 import { matchScore } from '../shared/standings.ts';
@@ -45,8 +46,9 @@ export const cleanName = (x: unknown) =>
     .replace(/^\s*\d+[.)]\s*/, '')
     .trim();
 
-export function newPlayer(name: string, opts: { gender?: Gender; level?: Level; status?: PlayerStatus } = {}): Player {
+export function newPlayer(name: string, opts: { gender?: Gender; level?: Level; status?: PlayerStatus; avatar?: number } = {}): Player {
   return {
+    ...(avatarFits(opts.avatar, opts.gender) ? { avatar: opts.avatar } : {}),
     id: uid(8),
     name: name.trim().slice(0, 40),
     gender: opts.gender ?? 'M',
@@ -122,7 +124,18 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       if ('pair' in patch) p.pair = patch.pair ? String(patch.pair) : undefined;
       if ('club' in patch) p.club = patch.club === 'A' || patch.club === 'B' ? patch.club : undefined;
       if ('guest' in patch) p.guest = !!patch.guest;
+      if ('avatar' in patch && avatarFits(patch.avatar, p.gender)) p.avatar = patch.avatar;
+      // Gender berubah: avatar lama dari set gender lain dilepas (kembali ke avatar bawaan gender baru).
+      if (p.avatar !== undefined && !avatarFits(p.avatar, p.gender)) p.avatar = undefined;
       regenerateFuture(s);
+      break;
+    }
+    case 'setAvatar': {
+      // Pemain mengganti avatarnya sendiri; host boleh mengganti avatar siapa pun.
+      const p = findPlayer(s, a.id);
+      if (!role.host && role.playerId !== p.id) fail('Kamu hanya bisa mengganti avatarmu sendiri', 403);
+      if (!avatarFits(a.avatar, p.gender)) fail(p.gender === 'F' ? 'Pilih avatar dari set putri' : 'Pilih avatar dari set putra');
+      p.avatar = a.avatar;
       break;
     }
     case 'resetPin': {

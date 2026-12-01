@@ -219,9 +219,9 @@ function UpcomingRound({ s, r, index, playerId }: { s: Session; r: Session['roun
         const p = s.players.find((x) => x.id === id);
         return (
           <div key={id} className={`up-player${id === playerId ? ' me' : ''}`}>
-            {!right && <Avatar name={p?.name ?? '?'} gender={p?.gender} />}
+            {!right && <Avatar name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} />}
             <span className="truncate">{p?.name ?? '?'}</span>
-            {right && <Avatar name={p?.name ?? '?'} gender={p?.gender} />}
+            {right && <Avatar name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} />}
           </div>
         );
       })}
