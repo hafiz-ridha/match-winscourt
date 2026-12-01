@@ -4,6 +4,7 @@ import { autoServer, computeScore } from '../../shared/scoring.ts';
 import type { Match, ScoreRules, Side, Sport } from '../../shared/types.ts';
 import { Ball, Reset, Shuttle, Swap, Undo } from './Icons.tsx';
 import { Sheet, Stepper } from './ui.tsx';
+import { VoiceControl, voiceSupported } from './VoiceControl.tsx';
 
 export interface BoardHandlers {
   onPoint: (side: Side) => void;
@@ -161,6 +162,22 @@ export function ScoreBoard(p: Props) {
         <button className="btn btn-primary btn-block btn-lg rise" onClick={p.onFinish}>
           {p.finishLabel ?? 'Simpan skor'}
         </button>
+      )}
+
+      {!p.readOnly && voiceSupported() && (
+        <VoiceControl
+          match={p.match}
+          rules={p.rules}
+          requireWinner={p.requireWinner}
+          namesA={p.namesA}
+          namesB={p.namesB}
+          server={server}
+          onPoint={tap}
+          onUndo={p.onUndo}
+          onFinish={p.onFinish}
+          onSwap={p.onSwap}
+          onServer={p.onServer}
+        />
       )}
 
       {!p.readOnly && (
