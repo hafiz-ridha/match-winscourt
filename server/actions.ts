@@ -65,6 +65,18 @@ export function minPlayers(s: Session): number {
   return s.teamSize * 2;
 }
 
+/** Wasit pemain lanjut ke match berikutnya di lapangan yang sama (bila dia tidak main di match itu dan match belum punya wasit). */
+function carryReferee(s: Session, done: Match): void {
+  const ref = done.referee;
+  if (!ref) return;
+  const p = s.players.find((x) => x.id === ref);
+  if (!p || p.status === 'out' || p.status === 'left' || p.status === 'waitlist') return;
+  const all = s.rounds.flatMap((r) => r.matches);
+  if (all.some((x) => x.referee === ref && x.status !== 'done')) return;
+  const next = all.find((x) => x.court === done.court && x.status !== 'done');
+  if (next && !next.referee && !next.a.includes(ref) && !next.b.includes(ref)) next.referee = ref;
+}
+
 /** Pemain masuk outlist: match yang belum dimulai dan melibatkan dia dibuang agar jadwal disusun ulang tanpa dia. */
 function dropScheduled(s: Session, id: string): void {
   for (const r of s.rounds) {
@@ -80,7 +92,12 @@ function dropScheduled(s: Session, id: string): void {
 export function applyAction(s: Session, a: Record<string, any>, role: Role): void {
   const type = String(a.type ?? '');
   const hostOnly = () => role.host || fail('Hanya host yang bisa melakukan ini', 403);
-  const scorer = () => role.host || role.referee || fail('Hanya host atau wasit yang bisa mencatat skor', 403);
+  // Host, pemegang link wasit, atau pemain yang ditunjuk jadi wasit match ini.
+  const scorer = () => {
+    if (role.host || role.referee) return;
+    if (role.playerId && a.matchId && findMatch(s, a.matchId).referee === role.playerId) return;
+    fail('Hanya host atau wasit yang bisa mencatat skor', 403);
+  };
   const running = () => s.status === 'running' || fail('Sesi belum dimulai atau sudah selesai');
 
   switch (type) {
@@ -135,6 +152,9 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       if (STATUSES.includes(patch.status)) {
         p.status = patch.status;
         if (p.status === 'out') dropScheduled(s, p.id);
+        // Tidak hadir lagi: lepas dari tugas wasit yang belum selesai.
+        if (p.status === 'out' || p.status === 'left' || p.status === 'waitlist')
+          for (const r of s.rounds) for (const m of r.matches) if (m.referee === p.id && m.status !== 'done') m.referee = undefined;
       }
       if ('pair' in patch) p.pair = patch.pair ? String(patch.pair) : undefined;
       if ('club' in patch) p.club = patch.club === 'A' || patch.club === 'B' ? patch.club : undefined;
@@ -274,6 +294,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       for (const other of round.matches) if (other !== m && [...other.a, ...other.b].some((id) => all.includes(id))) fail('Pemain sudah main di lapangan lain pada ronde ini');
       m.a = A;
       m.b = B;
+      if (m.referee && all.includes(m.referee)) m.referee = undefined;
       const playing = new Set(round.matches.flatMap((x) => [...x.a, ...x.b]));
       round.resting = s.players.filter((p) => p.status === 'active' && !playing.has(p.id)).map((p) => p.id);
       round.locked = true;
@@ -435,6 +456,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       m.status = 'done';
       m.endedAt = Date.now();
       ensureRounds(s);
+      carryReferee(s, m);
       break;
     }
     case 'finishMatch': {
@@ -449,6 +471,25 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       m.status = 'done';
       m.endedAt = Date.now();
       ensureRounds(s);
+      carryReferee(s, m);
+      break;
+    }
+    case 'setReferee': {
+      // Host menunjuk pemain yang tidak sedang main jadi wasit match ini (null = lepas).
+      hostOnly();
+      const m = findMatch(s, a.matchId);
+      if (m.status === 'done') fail('Match sudah selesai');
+      if (!a.playerId) {
+        m.referee = undefined;
+        break;
+      }
+      const p = findPlayer(s, String(a.playerId));
+      if (p.status === 'waitlist' || p.status === 'left' || p.status === 'out') fail(`${p.name} tidak hadir di sesi ini`);
+      if (m.a.includes(p.id) || m.b.includes(p.id)) fail(`${p.name} main di match ini`);
+      // Satu pemain hanya mewasiti satu lapangan: wasit tiap lapangan harus berbeda.
+      const other = s.rounds.flatMap((r) => r.matches).find((x) => x.referee === p.id && x.status !== 'done' && x.court !== m.court);
+      if (other) fail(`${p.name} sudah jadi wasit ${s.courtNames[other.court] ?? `lapangan ${other.court + 1}`}. Wasit tiap lapangan harus berbeda.`);
+      m.referee = p.id;
       break;
     }
     case 'reopenMatch': {

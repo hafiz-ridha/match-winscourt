@@ -585,6 +585,9 @@ export function ensureRounds(s: Session): void {
 export function regenerateFuture(s: Session): void {
   if (s.status !== 'running') return;
   const keep: Round[] = [];
+  // Wasit yang sudah ditunjuk untuk match berikutnya di tiap lapangan tetap dipertahankan setelah jadwal disusun ulang.
+  const refs = new Map<number, string>();
+  for (const r of s.rounds) for (const m of r.matches) if (m.referee && m.status !== 'done' && !refs.has(m.court)) refs.set(m.court, m.referee);
   for (const r of s.rounds) {
     if (!roundDone(r) && untouched(r)) {
       if (s.bracket) for (const m of r.matches) {
@@ -599,6 +602,11 @@ export function regenerateFuture(s: Session): void {
   s.rounds = keep;
   if (formatInfo(s.format).bracket && s.bracket && s.rounds.length === 0) initBracket(s);
   ensureRounds(s);
+  for (const [court, ref] of refs) {
+    if (s.rounds.some((r) => r.matches.some((m) => m.referee === ref && m.status !== 'done'))) continue;
+    const next = s.rounds.flatMap((r) => r.matches).find((m) => m.court === court && m.status !== 'done');
+    if (next && !next.referee && !next.a.includes(ref) && !next.b.includes(ref)) next.referee = ref;
+  }
 }
 
 /* ------------------------------------------------------------------ */

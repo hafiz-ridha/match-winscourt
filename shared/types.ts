@@ -81,6 +81,8 @@ export interface Match {
   unitB?: string;
   startedAt?: number;
   endedAt?: number;
+  /** Pemain yang ditunjuk host jadi wasit match ini: boleh mencatat skor (termasuk wasit suara). */
+  referee?: string;
 }
 
 export interface Round {

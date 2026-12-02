@@ -6,11 +6,14 @@ import { MatchCourt } from '../../components/MatchCourt.tsx';
 import { Court, Edit, Tv, Whistle } from '../../components/Icons.tsx';
 import { CastSheet } from './SettingsTab.tsx';
 import { Sheet, useRun } from '../../components/ui.tsx';
-import { courtName, isMine, nameOf, type Ctx } from './helpers.ts';
+import { canScoreMatch, courtName, isMine, nameOf, type Ctx } from './helpers.ts';
+import { RefereePicker } from './RefereePicker.tsx';
 
 export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ctx; m: Match; compact?: boolean; roundN?: number; blockedBy?: string[] }) {
-  const { s, playerId, isHost, canScore } = ctx;
+  const { s, playerId, isHost } = ctx;
+  const canScore = canScoreMatch(ctx, m);
   const sc = matchScore(s, m);
+  const [pickRef, setPickRef] = useState(false);
   const [quick, setQuick] = useState(false);
   const [edit, setEdit] = useState(false);
   const [cast, setCast] = useState(false);
@@ -36,6 +39,24 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
           {m.status === 'live' ? 'Berjalan' : m.status === 'done' ? 'Selesai' : blockedBy.length ? 'Menunggu' : 'Siap mulai'}
         </span>
       </div>
+      {m.status !== 'done' && (m.referee || (isHost && s.status === 'running' && !compact)) && (
+        <div className="row tiny" style={{ gap: 6 }}>
+          <Whistle size={14} />
+          {m.referee ? (
+            <span>
+              Wasit: <b>{nameOf(s, m.referee)}</b>
+              {m.referee === playerId && <span className="chip chip-lime tiny" style={{ marginLeft: 6 }}>kamu</span>}
+            </span>
+          ) : (
+            <span className="mute">Belum ada wasit pemain</span>
+          )}
+          {isHost && s.status === 'running' && (
+            <button className="btn btn-ghost btn-xs" onClick={() => setPickRef(true)}>
+              {m.referee ? 'Ganti' : 'Jadikan wasit'}
+            </button>
+          )}
+        </div>
+      )}
       {blockedBy.length > 0 && (
         <div className="banner banner-warn" style={{ padding: '8px 12px' }}>
           <span className="small">
@@ -101,7 +122,7 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
               <Whistle size={16} /> Jadi wasit (lokal)
             </Link>
           )}
-          {canScore && m.status !== 'done' && (
+          {ctx.canScore && m.status !== 'done' && (
             <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setCast(true)} aria-label={`Layar Tayang ${courtName(s, m.court)}`} title="Layar Tayang: tablet / TV jadi papan skor lapangan ini">
               <Tv size={16} />
             </button>
@@ -125,7 +146,8 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
       )}
       <QuickScore ctx={ctx} m={m} open={quick} onClose={() => setQuick(false)} />
       {isHost && <EditMatch ctx={ctx} m={m} open={edit} onClose={() => setEdit(false)} />}
-      {canScore && <CastSheet s={s} open={cast} onClose={() => setCast(false)} initialCourt={m.court} />}
+      {isHost && pickRef && <RefereePicker ctx={ctx} m={m} onClose={() => setPickRef(false)} />}
+      {ctx.canScore && <CastSheet s={s} open={cast} onClose={() => setCast(false)} initialCourt={m.court} />}
     </div>
   );
 }

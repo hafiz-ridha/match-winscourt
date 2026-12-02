@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { courtNow, currentRound, nextAppearance, roundDone } from '../../../shared/engine.ts';
 import { formatInfo } from '../../../shared/formats.ts';
 import { isFreeSchedule } from '../../../shared/schedule.ts';
+import { refereeDuties } from '../../../shared/referee.ts';
 import { matchScore } from '../../../shared/standings.ts';
 import type { Session } from '../../../shared/types.ts';
 import { fmtTime } from '../../../shared/util.ts';
 import { useNow } from '../../api.ts';
 import { CourtArt } from '../../components/CourtArt.tsx';
-import { Chevron, Lock, Plus, Shuffle } from '../../components/Icons.tsx';
+import { Chevron, Lock, Plus, Shuffle, Whistle } from '../../components/Icons.tsx';
+import { Link } from 'react-router-dom';
 import { Avatar, Sheet, useRun } from '../../components/ui.tsx';
 import { courtName, isMine, nameOf, shortCourt, teamNames, type Ctx } from './helpers.ts';
 import { MatchCard } from './MatchCard.tsx';
@@ -88,6 +90,7 @@ function Live({ ctx }: { ctx: Ctx }) {
   const past = s.rounds.filter((r) => roundDone(r)).reverse();
   const me = playerId ? nextAppearance(s, playerId) : null;
   const meP = s.players.find((p) => p.id === playerId);
+  const duties = refereeDuties(s, playerId);
 
   return (
     <div className="lay2 tall3 main-side">
@@ -118,6 +121,18 @@ function Live({ ctx }: { ctx: Ctx }) {
           </div>
         </div>
       )}
+
+      {duties.map((m) => (
+        <div key={m.id} className="banner banner-lime c1 row" style={{ gap: 10 }}>
+          <Whistle size={18} />
+          <span className="grow">
+            <b>Kamu ditunjuk jadi wasit</b> di {courtName(s, m.court)}: {teamNames(s, m.a)} vs {teamNames(s, m.b)}.
+          </span>
+          <Link className="btn btn-dark btn-xs" to={`/s/${s.slug}/wasit?m=${m.id}`}>
+            Buka papan wasit
+          </Link>
+        </div>
+      ))}
 
       {cur ? (
         <section className="stack c1">

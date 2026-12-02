@@ -134,8 +134,9 @@ export function Referee() {
     );
   if (!s) return <Loader text="Membuka papan wasit…" />;
 
-  const canScore = live.role === 'host' || live.role === 'referee';
   const m = base ? applyPending(base, pending) : undefined;
+  // Host / link wasit, atau pemain yang ditunjuk host jadi wasit match ini.
+  const canScore = live.role === 'host' || live.role === 'referee' || (!!live.playerId && !!base && base.referee === live.playerId);
   const busy = base ? busyPlayers(s, base) : [];
   const push = (a: Act) => {
     queue.current.push(a);
@@ -239,7 +240,7 @@ export function Referee() {
         <div className="banner banner-warn">
           <Whistle size={18} />
           <span>
-            Kamu belum ditunjuk sebagai wasit. Minta <b>link wasit</b> dari host, atau pakai{' '}
+            Kamu belum ditunjuk sebagai wasit {m ? 'match ini' : ''}. Minta host menunjukmu (tombol "Jadikan wasit"), minta <b>link wasit</b>, atau pakai{' '}
             <Link to={`/wasit-lokal?sport=${s.sport}`}>papan skor lokal</Link>.
           </span>
         </div>

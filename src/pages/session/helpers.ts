@@ -23,6 +23,8 @@ export const teamNames = (s: Session, ids: string[]) => ids.map((id) => nameOf(s
 export const courtName = (s: Session, i: number) => s.courtNames[i] ?? (s.sport === 'padel' ? 'Padel' : `Line ${i + 1}`);
 export const shortCourt = (s: Session, i: number) => (s.sport === 'padel' ? 'Padel' : `L${(s.courtNames[i] ?? '').replace(/\D/g, '') || i + 1}`);
 export const isMine = (m: Match, pid: string | null) => !!pid && (m.a.includes(pid) || m.b.includes(pid));
+/** Boleh mencatat skor match ini: host / link wasit, atau pemain yang ditunjuk jadi wasitnya. */
+export const canScoreMatch = (ctx: Pick<Ctx, 'canScore' | 'playerId'>, m: Match) => ctx.canScore || (!!ctx.playerId && m.referee === ctx.playerId);
 
 export function sessionUrl(s: Session) {
   return `${location.origin}/s/${s.slug}`;
