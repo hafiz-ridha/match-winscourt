@@ -181,7 +181,7 @@ adminRouter.get('/export/sessions.csv', (req, res) => {
     rows.push([
       s.name, `/s/${s.slug}`, h?.name ?? s.hostName, h ? `+${h.phone}` : '', s.sport, formatInfo(s.format).name,
       s.start.slice(0, 16).replace('T', ' '), s.end.slice(0, 16).replace('T', ' '), s.status,
-      isManualBooking(s.bookingId) ? 'Manual (akun umum)' : 'Booking Wins Court', s.bookingId, s.courtNames.join(' / '),
+      isManualBooking(s.bookingId) ? 'Manual (tanpa booking)' : 'Booking Wins Court', s.bookingId, s.courtNames.join(' / '),
       s.players.filter((p) => p.status !== 'left').length,
       s.rounds.reduce((n, rd) => n + rd.matches.filter((m) => m.status === 'done').length, 0),
     ]);

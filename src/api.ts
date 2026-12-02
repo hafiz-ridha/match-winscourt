@@ -85,6 +85,7 @@ export interface SessionSummary {
   status: Session['status'];
   start: string;
   end: string;
+  schedule?: Session['schedule'];
   courts: number;
   bookingId: string;
   players: number;
@@ -93,7 +94,7 @@ export interface SessionSummary {
 
 export interface Me {
   host: { name: string; phone: string; email?: string | null };
-  /** Host punya akun umum (boleh membuat sesi manual). */
+  /** Host punya akun umum (email + PIN). */
   account?: boolean;
   /** Penyewa Wins Court sudah membuat PIN login cepat. */
   renterPin?: boolean;

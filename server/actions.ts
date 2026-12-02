@@ -3,6 +3,7 @@ import { busyPlayers, currentRound, ensureRounds, initBracket, regenerateFuture,
 import { formatInfo, MAX_COURTS } from '../shared/formats.ts';
 import { matchScore } from '../shared/standings.ts';
 import type { Gender, Level, Match, Player, PlayerStatus, Session, Side } from '../shared/types.ts';
+import { isFreeSchedule, parseSchedule } from '../shared/schedule.ts';
 import { normalizeName, uid } from '../shared/util.ts';
 
 export class HttpError extends Error {
@@ -38,7 +39,7 @@ function findPlayer(s: Session, id: string): Player {
 }
 
 const LEVELS = [1, 2, 3, 4];
-const STATUSES: PlayerStatus[] = ['waitlist', 'active', 'rest', 'late', 'left'];
+const STATUSES: PlayerStatus[] = ['waitlist', 'active', 'rest', 'late', 'left', 'out'];
 
 /** "1. Ayu" / "2) Budi" dari daftar WhatsApp → "Ayu". */
 export const cleanName = (x: unknown) =>
@@ -62,6 +63,17 @@ export function minPlayers(s: Session): number {
   const info = formatInfo(s.format);
   if (info.bracket) return s.teamSize * 2;
   return s.teamSize * 2;
+}
+
+/** Pemain masuk outlist: match yang belum dimulai dan melibatkan dia dibuang agar jadwal disusun ulang tanpa dia. */
+function dropScheduled(s: Session, id: string): void {
+  for (const r of s.rounds) {
+    if (r.locked) continue;
+    r.matches = r.matches.filter((m) => !(m.status === 'scheduled' && !m.events.length && !m.final && (m.a.includes(id) || m.b.includes(id))));
+    r.resting = r.resting.filter((x) => x !== id);
+  }
+  s.rounds = s.rounds.filter((r) => r.matches.length);
+  s.rounds.forEach((r, i) => (r.n = i + 1));
 }
 
 /** Terapkan aksi ke sesi. Mengembalikan true jika sesi berubah. */
@@ -120,7 +132,10 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       if (typeof patch.name === 'string' && cleanName(patch.name)) p.name = cleanName(patch.name).slice(0, 40);
       if (patch.gender === 'M' || patch.gender === 'F') p.gender = patch.gender;
       if (LEVELS.includes(patch.level)) p.level = patch.level;
-      if (STATUSES.includes(patch.status)) p.status = patch.status;
+      if (STATUSES.includes(patch.status)) {
+        p.status = patch.status;
+        if (p.status === 'out') dropScheduled(s, p.id);
+      }
       if ('pair' in patch) p.pair = patch.pair ? String(patch.pair) : undefined;
       if ('club' in patch) p.club = patch.club === 'A' || patch.club === 'B' ? patch.club : undefined;
       if ('guest' in patch) p.guest = !!patch.guest;
@@ -200,7 +215,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
     case 'start': {
       hostOnly();
       if (s.status !== 'draft') fail('Sesi sudah dimulai');
-      if (Date.now() < new Date(s.start).getTime() - START_EARLY_MS) fail('Sesi bisa dimulai 15 menit sebelum jam main');
+      if (!isFreeSchedule(s) && Date.now() < new Date(s.start).getTime() - START_EARLY_MS) fail('Sesi bisa dimulai 15 menit sebelum jam main');
       const active = s.players.filter((p) => p.status === 'active');
       if (active.length < minPlayers(s)) fail(`Butuh minimal ${minPlayers(s)} pemain aktif`);
       const info = formatInfo(s.format);
@@ -310,6 +325,28 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       s.finishedAt = Date.now();
       // Ronde yang belum disentuh tidak ikut arsip.
       s.rounds = s.rounds.filter((r) => r.matches.some((m) => m.status !== 'scheduled' || m.events.length));
+      break;
+    }
+    case 'reschedule': {
+      // Lanjut di hari lain / lepas dari jadwal Wins Court. Booking tidak lagi menimpa jam main.
+      hostOnly();
+      if (a.free) s.schedule = 'free';
+      else {
+        const r = parseSchedule(a.date, a.start, a.end);
+        if (typeof r === 'string') fail(r);
+        else {
+          s.start = r.start;
+          s.end = r.end;
+        }
+        s.schedule = 'custom';
+      }
+      s.rescheduledAt = Date.now();
+      s.bookingCancelled = false;
+      if (s.status === 'finished' && a.reopen) {
+        s.status = 'running';
+        s.finishedAt = undefined;
+        ensureRounds(s);
+      }
       break;
     }
     case 'reopen': {

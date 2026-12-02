@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatInfo, rulesLabel } from '../../../shared/formats.ts';
-import { fmtDate, fmtTime } from '../../../shared/util.ts';
+import { scheduleText } from '../../../shared/schedule.ts';
 import { auth } from '../../api.ts';
 import { Clock, Court, Trophy, Users } from '../../components/Icons.tsx';
 import { SportChip } from '../../components/ui.tsx';
@@ -84,9 +84,9 @@ export function RulesTab({ ctx }: { ctx: Ctx }) {
           <h3>Jam main</h3>
         </div>
         <p className="small">
-          <b>{fmtDate(s.start)}</b> · {fmtTime(s.start)}–{fmtTime(s.end)}
+          <b>{scheduleText(s)}</b>
         </p>
-        <p className="small mute">Sesi boleh berjalan melewati jam main. Akan ada peringatan saat jam main habis.</p>
+        <p className="small mute">Sesi boleh berjalan melewati jam main. Akan ada peringatan saat jam main habis. Host bisa mengubah jadwal atau melanjutkan sesi di hari lain lewat tab Atur.</p>
       </section>
 
       <section className="card stack">

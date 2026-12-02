@@ -1,7 +1,7 @@
 /** Gambar peringkat (PNG) bergaya Wins Court untuk dibagikan ke WhatsApp / Instagram. */
 import { formatInfo } from '../../../shared/formats.ts';
+import { scheduleText } from '../../../shared/schedule.ts';
 import type { Session, Standing } from '../../../shared/types.ts';
-import { fmtDate, fmtTime } from '../../../shared/util.ts';
 import { drawMedal } from '../../components/Medal.tsx';
 
 const INK = '#0E1714';
@@ -77,7 +77,7 @@ export function drawRankImage(s: Session, list: Standing[], title: string): HTML
   const sub = [
     s.sport === 'padel' ? 'Padel' : 'Badminton',
     formatInfo(s.format).name,
-    `${fmtDate(s.start)} · ${fmtTime(s.start)}–${fmtTime(s.end)}`,
+    scheduleText(s),
     s.courtNames.join(', '),
   ]
     .filter(Boolean)

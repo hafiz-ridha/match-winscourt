@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatInfo, formatsFor, isManualBooking, MANUAL_RETENTION_DAYS, manualExpiry } from '../../../shared/formats.ts';
+import { formatInfo, formatsFor, isManualBooking, MANUAL_RETENTION_DAYS } from '../../../shared/formats.ts';
+import { keepUntil, scheduleText } from '../../../shared/schedule.ts';
 import type { FormatId, ScoreRules, SessionSettings } from '../../../shared/types.ts';
-import { fmtDate, fmtTime } from '../../../shared/util.ts';
+import { fmtDate } from '../../../shared/util.ts';
 import QRCode from 'qrcode';
 import { api, useNow } from '../../api.ts';
 import { Download, Lock, Tv } from '../../components/Icons.tsx';
 import { RulesEditor, SettingsEditor } from '../../components/RulesEditor.tsx';
 import { Seg, Sheet, useRun } from '../../components/ui.tsx';
 import { courtName, exportCsv, type Ctx } from './helpers.ts';
+import { ScheduleSheet } from './ScheduleSheet.tsx';
 
 export function SettingsTab({ ctx }: { ctx: Ctx }) {
   const [cast, setCast] = useState(false);
+  const [sched, setSched] = useState(false);
   const { s } = ctx;
   const nav = useNavigate();
   const { run, busy } = useRun();
@@ -55,14 +58,18 @@ export function SettingsTab({ ctx }: { ctx: Ctx }) {
     <div className="stack-lg wcols">
       <div className="card card-surface stack small" style={{ gap: 6 }}>
         <div className="row">
-          <Lock size={14} /> <b>{s.bookingId.startsWith('MANUAL-') ? 'Sesi manual (tanpa booking Wins Court)' : `Dari booking Wins Court ${s.bookingId}`}</b>
+          <Lock size={14} /> <b>{s.bookingId.startsWith('MANUAL-') ? 'Sesi manual (tanpa booking Wins Court)' : s.schedule ? `Booking Wins Court ${s.bookingId} · jadwal diatur sendiri` : `Dari booking Wins Court ${s.bookingId}`}</b>
         </div>
         <span className="mute">
-          {fmtDate(s.start)} · {fmtTime(s.start)}–{fmtTime(s.end)} · {s.courtNames.join(', ')}
+          {scheduleText(s)} · {s.courtNames.join(', ')}
         </span>
+        <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setSched(true)}>
+          {s.status === 'finished' ? 'Lanjutkan di hari lain' : 'Ubah jadwal / lanjut di hari lain'}
+        </button>
+        <ScheduleSheet s={s} act={ctx.act} open={sched} onClose={() => setSched(false)} />
         {isManualBooking(s.bookingId) && (
           <span className="tiny mute">
-            Data pertandingan sesi ini disimpan sampai {fmtDate(manualExpiry(s.end))} ({MANUAL_RETENTION_DAYS} hari setelah jam main), lalu dihapus otomatis.
+            Data pertandingan sesi ini disimpan sampai {fmtDate(keepUntil(s))} ({MANUAL_RETENTION_DAYS} hari setelah terakhir dimainkan), lalu dihapus otomatis.
           </span>
         )}
       </div>

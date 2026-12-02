@@ -1,7 +1,8 @@
 import { avatarOf } from '../../../shared/avatars.ts';
 import { ChibiAvatar } from '../../components/ChibiHead.tsx';
-import { useMemo } from 'react';
-import { formatInfo, isManualBooking, manualExpiry } from '../../../shared/formats.ts';
+import { useMemo, useState } from 'react';
+import { formatInfo, isManualBooking } from '../../../shared/formats.ts';
+import { keepUntil } from '../../../shared/schedule.ts';
 import { fmtDate } from '../../../shared/util.ts';
 import type { Session } from '../../../shared/types.ts';
 import { doneMatches, matchScore, playerStandings } from '../../../shared/standings.ts';
@@ -11,10 +12,12 @@ import { Confetti, useRun } from '../../components/ui.tsx';
 import { exportCsv, shareImage, type Ctx } from './helpers.ts';
 import { championText, podiumFaces, podiumOf, type Podium as PodiumData, type PodiumEntry } from './podium.ts';
 import { StandingsTable } from './RankTab.tsx';
+import { ScheduleSheet } from './ScheduleSheet.tsx';
 
 export function Summary({ ctx }: { ctx: Ctx }) {
   const { s, isHost, playerId } = ctx;
   const { run, busy } = useRun();
+  const [sched, setSched] = useState(false);
   const info = formatInfo(s.format);
   const players = useMemo(() => playerStandings(s), [s]);
   const matches = doneMatches(s);
@@ -80,10 +83,19 @@ export function Summary({ ctx }: { ctx: Ctx }) {
         )}
       </div>
 
+      {isHost && (
+        <div className="no-print">
+          <button className="btn btn-ghost btn-block" onClick={() => setSched(true)}>
+            Lanjutkan di hari lain
+          </button>
+          <ScheduleSheet s={s} act={ctx.act} open={sched} onClose={() => setSched(false)} />
+        </div>
+      )}
+
       {isManualBooking(s.bookingId) && (
         <div className="banner banner-warn no-print">
           <span>
-            Hasil sesi ini tersimpan sampai <b>{fmtDate(manualExpiry(s.end))}</b>. Unduh gambar, PDF, atau CSV untuk menyimpannya lebih lama.
+            Hasil sesi ini tersimpan sampai <b>{fmtDate(keepUntil(s))}</b>. Unduh gambar, PDF, atau CSV untuk menyimpannya lebih lama.
           </span>
         </div>
       )}

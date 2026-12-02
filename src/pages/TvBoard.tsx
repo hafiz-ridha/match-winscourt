@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { CourtDisplay } from './CourtDisplay.tsx';
 import { courtNow, currentRound, roundDone } from '../../shared/engine.ts';
 import { formatInfo } from '../../shared/formats.ts';
+import { isFreeSchedule } from '../../shared/schedule.ts';
 import { matchScore, playerStandings } from '../../shared/standings.ts';
 import { fmtDuration, fmtTime } from '../../shared/util.ts';
 import { useHideCourt, useLiveSession, useNow } from '../api.ts';
@@ -38,7 +39,8 @@ export function TvBoard() {
   const next = nextMatches.length ? { n: nextMatches[0].n, matches: nextMatches.map((x) => x.m) } : undefined;
   const top = playerStandings(s).slice(0, 5);
   const end = new Date(s.end).getTime();
-  const over = now > end;
+  const free = isFreeSchedule(s);
+  const over = !free && now > end;
   const hide = s.settings.hideLeaderboard && s.status !== 'finished';
 
   return (
@@ -51,12 +53,21 @@ export function TvBoard() {
           </div>
           <h1 style={{ fontSize: 48 }}>{s.name}</h1>
         </div>
+        {free ? (
+          <div style={{ textAlign: 'right' }}>
+            <div className="num" style={{ fontSize: 40, fontWeight: 800, color: 'var(--lime-deep)' }}>
+              {fmtTime(new Date(now).toISOString())}
+            </div>
+            <div className="mute">Jadwal bebas</div>
+          </div>
+        ) : (
         <div style={{ textAlign: 'right' }}>
           <div className="num" style={{ fontSize: 40, fontWeight: 800, color: over ? 'var(--danger)' : 'var(--lime-deep)' }}>
             {over ? `+${fmtDuration(now - end)}` : fmtDuration(end - now)}
           </div>
           <div className="mute">{over ? `Jam main habis ${fmtTime(s.end)}` : `Jam main sampai ${fmtTime(s.end)}`}</div>
         </div>
+        )}
       </div>
 
       {s.status === 'draft' && (

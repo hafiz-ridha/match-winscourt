@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { currentRound } from '../../shared/engine.ts';
 import { formatInfo, rulesLabel } from '../../shared/formats.ts';
+import { isFreeSchedule, scheduleText } from '../../shared/schedule.ts';
 import type { Session } from '../../shared/types.ts';
 import { fmtDate, fmtDuration, fmtTime } from '../../shared/util.ts';
 import { auth, useLiveSession, useNow, type Role } from '../api.ts';
@@ -12,6 +13,7 @@ import type { Ctx } from './session/helpers.ts';
 import { PlayersTab } from './session/PlayersTab.tsx';
 import { RankTab } from './session/RankTab.tsx';
 import { RulesTab } from './session/RulesTab.tsx';
+import { ScheduleSheet } from './session/ScheduleSheet.tsx';
 import { SettingsTab } from './session/SettingsTab.tsx';
 
 type Tab = 'courts' | 'players' | 'rank' | 'settings' | 'rules';
@@ -88,15 +90,15 @@ export function SessionPage() {
           <span className="chip">{info.name}</span>
           <span className="chip">{s.courts} lapangan</span>
           <span className="chip">{s.teamSize === 1 ? 'Tunggal' : 'Ganda'}</span>
-          <span className="chip">{s.players.filter((p) => p.status !== 'waitlist' && p.status !== 'left').length} pemain</span>
+          <span className="chip">{s.players.filter((p) => p.status !== 'waitlist' && p.status !== 'left' && p.status !== 'out').length} pemain</span>
           {waitlist > 0 && <span className="chip chip-warn">{waitlist} waitlist</span>}
         </div>
         <div className="small mute row">
-          <Clock size={14} /> {fmtDate(s.start)} · {fmtTime(s.start)}–{fmtTime(s.end)} · {rulesLabel(s.rules)}
+          <Clock size={14} /> {scheduleText(s)} · {rulesLabel(s.rules)}
         </div>
       </header>
       <div className="stack c2 sess-time" style={{ gap: 10 }}>
-        <PlayTime s={s} isHost={isHost} />
+        <PlayTime s={s} isHost={isHost} act={ctx.act} />
       </div>
       </div>
 
@@ -202,13 +204,14 @@ function RoleBar({ s, role, playerId }: { s: Session; role: Role; playerId: stri
 }
 
 /** Jam main dari booking: sisa waktu, pengingat 10 menit, dan peringatan saat sudah lewat (sesi tetap berjalan). */
-export function PlayTime({ s, isHost }: { s: Session; isHost: boolean }) {
+export function PlayTime({ s, isHost, act }: { s: Session; isHost: boolean; act?: Ctx['act'] }) {
   const now = useNow(1000);
   const start = new Date(s.start).getTime();
   const end = new Date(s.end).getTime();
   const roundN = currentRound(s)?.n ?? s.rounds.length;
   const dismissKey = `overtime.${s.slug}`;
   const [dismissedAt, setDismissedAt] = useState<number>(() => Number(auth.pref(dismissKey) ?? -1));
+  const [sched, setSched] = useState(false);
 
   if (s.status === 'finished') return null;
   const parts = [];
@@ -222,7 +225,9 @@ export function PlayTime({ s, isHost }: { s: Session; isHost: boolean }) {
       </div>,
     );
 
-  if (now < start) {
+  if (isFreeSchedule(s)) {
+    // Jadwal bebas: tidak ada hitung mundur maupun peringatan jam main.
+  } else if (now < start) {
     parts.push(
       <div key="t" className="small mute">
         Mulai dalam {fmtDuration(start - now)}
@@ -266,8 +271,14 @@ export function PlayTime({ s, isHost }: { s: Session; isHost: boolean }) {
         <div key="b" className="banner banner-danger">
           <Alert size={18} />
           <span className="grow">
-            <b>Jam main sudah habis sejak {fmtTime(s.end)}</b> — pastikan lapangan masih tersedia. Sesi tetap bisa berjalan.
+            <b>Jam main sudah habis sejak {Date.now() - end > 12 * 3600_000 ? `${fmtDate(s.end)} ${fmtTime(s.end)}` : fmtTime(s.end)}</b> — pastikan lapangan masih tersedia. Sesi tetap bisa berjalan
+            {isHost ? ', atau lanjutkan di hari lain.' : '.'}
           </span>
+          {isHost && act && (
+            <button className="btn btn-xs btn-primary" onClick={() => setSched(true)}>
+              Atur jadwal
+            </button>
+          )}
           {isHost && (
             <button
               className="btn btn-xs btn-ghost"
@@ -282,5 +293,10 @@ export function PlayTime({ s, isHost }: { s: Session; isHost: boolean }) {
         </div>,
       );
   }
-  return <>{parts}</>;
+  return (
+    <>
+      {parts}
+      {isHost && act && <ScheduleSheet s={s} act={act} open={sched} onClose={() => setSched(false)} />}
+    </>
+  );
 }

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { scryptSync, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
 import { courtLabels, defaultRules, defaultSettings, formatInfo, MANUAL_RETENTION_DAYS, MAX_COURTS } from '../shared/formats.ts';
 import type { Booking, FormatId, Gender, Level, Session } from '../shared/types.ts';
+import { followsBooking, parseSchedule } from '../shared/schedule.ts';
 import { maskPhone, normalizeName, normalizePhone, uid } from '../shared/util.ts';
 import { applyAction, cleanName, HttpError, newPlayer, type Role } from './actions.ts';
 import { accounts, hostById, hosts, playerTokens, sessions, type Host, renterPins } from './db.ts';
@@ -126,14 +127,14 @@ const syncing = new Set<string>();
  */
 function syncBookingInBackground(slug: string, host: Host) {
   const s0 = sessions.get(slug);
-  if (!s0 || s0.status === 'finished' || isManual(s0.bookingId) || syncing.has(slug)) return;
+  if (!s0 || s0.status === 'finished' || !followsBooking(s0) || syncing.has(slug)) return;
   if (s0.bookingSyncedAt && Date.now() - s0.bookingSyncedAt < 5 * 60_000) return;
   syncing.add(slug);
   findBookings(host.name, host.phone, { fresh: true })
     .then((list) => {
       // Muat ulang sesi terbaru: jangan menimpa aksi yang terjadi selama menunggu API.
       const s = sessions.get(slug);
-      if (!s) return;
+      if (!s || !followsBooking(s)) return;
       const b = list.find((x) => x.id === s.bookingId);
       s.bookingSyncedAt = Date.now();
       if (!b) {
@@ -290,6 +291,7 @@ api.get('/me', async (req, res) => {
     status: s.status,
     start: s.start,
     end: s.end,
+    schedule: s.schedule,
     courts: s.courts,
     bookingId: s.bookingId,
     players: s.players.filter((p) => p.status !== 'waitlist' && p.status !== 'left').length,
@@ -298,22 +300,13 @@ api.get('/me', async (req, res) => {
   res.json({ host: accountJson(host, acc?.email ?? null), account: !!acc, renterPin: !acc && !!renterPins.byHost(host.id), bookings, sessions: list });
 });
 
-/** Sesi manual (akun umum): olahraga, tanggal, jam & jumlah lapangan diisi sendiri, tanpa booking Wins Court. */
+/** Sesi manual (tanpa booking Wins Court, untuk semua host): olahraga, tanggal, jam & jumlah lapangan diisi sendiri, tanpa booking Wins Court. */
 function manualBooking(host: Host, m: Record<string, unknown>): Booking {
   const sport = m.sport === 'padel' ? 'padel' : m.sport === 'badminton' ? 'badminton' : null;
   if (!sport) throw new HttpError(400, 'Pilih olahraga');
-  const date = String(m.date ?? '');
-  const from = String(m.start ?? '');
-  const to = String(m.end ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(from) || !/^\d{2}:\d{2}$/.test(to)) throw new HttpError(400, 'Isi tanggal dan jam main');
-  const start = `${date}T${from}:00+07:00`;
-  const end = to === '24:00' ? `${date}T23:59:59+07:00` : `${date}T${to}:00+07:00`;
-  const t0 = Date.parse(start);
-  const t1 = Date.parse(end);
-  if (Number.isNaN(t0) || Number.isNaN(t1)) throw new HttpError(400, 'Tanggal atau jam tidak valid');
-  const minutes = (t1 - t0) / 60_000;
-  if (minutes < 30 || minutes > 8 * 60) throw new HttpError(400, 'Durasi main 30 menit sampai 8 jam (jam selesai harus setelah jam mulai)');
-  if (t1 < Date.now() - 12 * 3600_000 || t0 > Date.now() + 60 * 86_400_000) throw new HttpError(400, 'Tanggal main maksimal 60 hari ke depan');
+  const r = parseSchedule(m.date, m.start, m.end);
+  if (typeof r === 'string') throw new HttpError(400, r);
+  const { start, end } = r;
   const n = sport === 'padel' ? 1 : Math.max(1, Math.min(MAX_COURTS.badminton, Math.floor(Number(m.courts) || 1)));
   return { id: `MANUAL-${uid(8)}`, name: host.name, phone: host.phone, sport, courts: Array.from({ length: n }, (_, i) => i + 1), start, end };
 }
@@ -325,7 +318,6 @@ api.post('/sessions', async (req, res) => {
   const body = req.body ?? {};
   let b: Booking;
   if (body.manual) {
-    if (!accounts.byHost(host.id)) throw new HttpError(403, 'Sesi manual hanya untuk akun umum. Daftar akun dulu.');
     b = manualBooking(host, body.manual);
   } else {
     const bookings = await findBookings(host.name, host.phone);

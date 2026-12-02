@@ -18,7 +18,8 @@ export type FormatId =
 
 export type Gender = 'M' | 'F';
 export type Level = 1 | 2 | 3 | 4;
-export type PlayerStatus = 'waitlist' | 'active' | 'rest' | 'late' | 'left';
+/** out = outlist: tidak hadir, keluar dari antrian main & klasemen sementara (bisa dimasukkan lagi). */
+export type PlayerStatus = 'waitlist' | 'active' | 'rest' | 'late' | 'left' | 'out';
 export type Side = 'a' | 'b';
 
 export interface Player {
@@ -143,6 +144,12 @@ export interface Session {
   /** Booking dibatalkan di Wins Court (terdeteksi saat sinkron). */
   bookingCancelled?: boolean;
   bookingSyncedAt?: number;
+  /**
+   * Jadwal diatur host sendiri (tidak lagi ikut booking Wins Court):
+   * custom = tanggal & jam baru (mis. lanjut di hari lain), free = tanpa jam main.
+   */
+  schedule?: 'custom' | 'free';
+  rescheduledAt?: number;
   createdAt: number;
   startedAt?: number;
   finishedAt?: number;

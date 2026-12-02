@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Session } from '../shared/types.ts';
+import { lastActivity } from '../shared/schedule.ts';
 
 const file = resolve(process.env.DB_FILE ?? 'data/match.db');
 mkdirSync(dirname(file), { recursive: true });
@@ -213,7 +214,8 @@ export const sessions = {
   },
   /**
    * Masa simpan data pertandingan akun umum: sesi manual (booking_id MANUAL-…) dihapus
-   * beserta pemain, ronde, skor & token pemainnya setelah `days` hari sejak jam main selesai.
+   * beserta pemain, ronde, skor & token pemainnya setelah `days` hari sejak terakhir dipakai
+   * (jam main selesai, jadwal diubah, atau match terakhir).
    * Data akun (nama, email, no. HP, PIN) di tabel hosts/accounts TIDAK ikut dihapus.
    */
   purgeManual(days: number): { slugs: string[] } {
@@ -223,7 +225,7 @@ export const sessions = {
     for (const r of rows) {
       let end = NaN;
       try {
-        end = Date.parse((JSON.parse(r.data) as Session).end);
+        end = lastActivity(JSON.parse(r.data) as Session);
       } catch {
         /* data rusak: biarkan */
       }

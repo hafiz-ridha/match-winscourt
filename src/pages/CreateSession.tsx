@@ -24,8 +24,7 @@ export function CreateSession() {
       .me()
       .then((me) => {
         if (bookingId === 'manual') {
-          if (me.account) setBooking(manualDefault());
-          else setError('Sesi manual hanya untuk akun umum. Keluar lalu daftar/masuk lewat tab "Akun umum".');
+          setBooking(manualDefault());
           return;
         }
         const b = me.bookings.find((x) => x.id === bookingId);
@@ -62,9 +61,15 @@ function nextHour(add = 1) {
 }
 
 function manualDefault(): Booking {
-  const start = nextHour(1);
-  const end = nextHour(3);
-  const date = start > end ? wibDate(1) : wibDate(0);
+  let start = nextHour(1);
+  let end = nextHour(3);
+  let date = wibDate(0);
+  // Lewat tengah malam (mis. 23.00–01.00) tidak valid: tawarkan besok malam.
+  if (start >= end || start < '06:00') {
+    date = start < '06:00' && start < end ? wibDate(0) : wibDate(1);
+    start = '19:00';
+    end = '21:00';
+  }
   return { id: 'manual', name: '', phone: '', sport: 'badminton', courts: [1, 2], start: `${date}T${start}:00+07:00`, end: `${date}T${end}:00+07:00` };
 }
 

@@ -16,6 +16,7 @@ const STATUS_LABEL: Record<PlayerStatus, string> = {
   rest: 'Istirahat',
   late: 'Terlambat',
   left: 'Pulang',
+  out: 'Outlist',
 };
 
 export function ShareCard({ ctx }: { ctx: Ctx }) {
@@ -109,8 +110,9 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
   const played = useMemo(() => new Map(playerStandings(s).map((x) => [x.id, x.played])), [s]);
   const waitlist = s.players.filter((p) => p.status === 'waitlist');
   const others = s.players.filter((p) => p.status !== 'waitlist');
-  const byLevel = LEVELS.map((l) => ({ ...l, list: others.filter((p) => p.level === l.v && p.status !== 'left') })).filter((g) => g.list.length);
+  const byLevel = LEVELS.map((l) => ({ ...l, list: others.filter((p) => p.level === l.v && p.status !== 'left' && p.status !== 'out') })).filter((g) => g.list.length);
   const left = others.filter((p) => p.status === 'left');
+  const outlist = others.filter((p) => p.status === 'out');
   const me = s.players.find((p) => p.id === playerId);
   const pairs = useMemo(() => {
     const m = new Map<string, Player[]>();
@@ -237,11 +239,51 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
           </div>
           <div className="plist">
             {g.list.map((p) => (
-              <PlayerRow key={p.id} p={p} played={played.get(p.id) ?? 0} mine={p.id === playerId} clubs={!!info.clubs} onEdit={isHost ? () => setEdit(p) : undefined} />
+              <PlayerRow
+                key={p.id}
+                p={p}
+                played={played.get(p.id) ?? 0}
+                mine={p.id === playerId}
+                clubs={!!info.clubs}
+                onEdit={isHost ? () => setEdit(p) : undefined}
+                onOut={isHost ? () => run(() => ctx.act({ type: 'updatePlayer', id: p.id, patch: { status: 'out' } }), `${p.name} masuk outlist`) : undefined}
+                busy={busy}
+              />
             ))}
           </div>
         </section>
       ))}
+      {outlist.length > 0 && (
+        <section className="card stack outlist" style={{ gap: 4 }}>
+          <div className="row-between">
+            <h3>Outlist · {outlist.length}</h3>
+            <span className="tiny mute">tidak hadir</span>
+          </div>
+          <p className="tiny mute">Tidak masuk antrian main dan klasemen sementara. Saat datang, masukkan lagi: hasil match sebelumnya kembali dihitung.</p>
+          <div className="plist">
+            {outlist.map((p) => (
+              <div key={p.id} className="prow">
+                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                <div className="grow">
+                  <b className="small truncate">{p.name}</b>
+                  <div className="tiny mute">
+                    {levelName(p.level)} · {played.get(p.id) ?? 0} main
+                  </div>
+                </div>
+                {isHost && (
+                  <button
+                    className="btn btn-primary btn-xs"
+                    disabled={busy}
+                    onClick={() => run(() => ctx.act({ type: 'updatePlayer', id: p.id, patch: { status: 'active' } }), `${p.name} masuk antrian lagi`)}
+                  >
+                    Masukkan lagi
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {others.length === 0 && waitlist.length === 0 && (
         <div className="card card-surface center stack">
           <Users size={28} style={{ margin: '0 auto', color: 'var(--mute)' }} />
@@ -256,7 +298,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
   );
 }
 
-function PlayerRow({ p, played, mine, clubs, onEdit }: { p: Player; played: number; mine: boolean; clubs: boolean; onEdit?: () => void }) {
+function PlayerRow({ p, played, mine, clubs, onEdit, onOut, busy }: { p: Player; played: number; mine: boolean; clubs: boolean; onEdit?: () => void; onOut?: () => void; busy?: boolean }) {
   return (
     <div className="prow" style={mine ? { background: 'rgba(198,255,61,0.14)', borderRadius: 12, padding: '10px 6px' } : undefined}>
       <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
@@ -273,6 +315,11 @@ function PlayerRow({ p, played, mine, clubs, onEdit }: { p: Player; played: numb
         </div>
       </div>
       {p.status !== 'active' && <span className={`chip tiny ${p.status === 'left' ? '' : 'chip-warn'}`}>{STATUS_LABEL[p.status]}</span>}
+      {onOut && (
+        <button className="btn btn-ghost btn-xs" disabled={busy} onClick={onOut} title="Tidak hadir: keluarkan dari antrian main & klasemen sementara">
+          Out
+        </button>
+      )}
       {onEdit && (
         <button className="btn btn-ghost btn-xs" onClick={onEdit}>
           Atur
@@ -361,13 +408,13 @@ function EditPlayer({ ctx, p, onClose }: { ctx: Ctx; p: Player; onClose: () => v
       <div className="field">
         <span className="label">Status kehadiran</span>
         <div className="minichips">
-          {(['active', 'rest', 'late', 'left', 'waitlist'] as PlayerStatus[]).map((st) => (
+          {(['active', 'rest', 'late', 'out', 'left', 'waitlist'] as PlayerStatus[]).map((st) => (
             <button key={st} className={p.status === st ? 'on' : ''} disabled={busy} onClick={() => patch({ status: st })}>
               {STATUS_LABEL[st]}
             </button>
           ))}
         </div>
-        <span className="hint">Istirahat/Terlambat/Pulang dilewati saat menyusun ronde berikutnya. Ronde berjalan tidak terganggu.</span>
+        <span className="hint">Istirahat/Terlambat/Pulang dilewati saat menyusun ronde berikutnya. Outlist (tidak hadir) juga keluar dari klasemen sementara dan match yang belum dimulai; pilih Aktif saat dia datang.</span>
       </div>
       <div className="field">
         <span className="label">Level</span>

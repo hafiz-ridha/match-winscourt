@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { courtNow, currentRound, nextAppearance, roundDone } from '../../../shared/engine.ts';
 import { formatInfo } from '../../../shared/formats.ts';
+import { isFreeSchedule } from '../../../shared/schedule.ts';
 import { matchScore } from '../../../shared/standings.ts';
 import type { Session } from '../../../shared/types.ts';
 import { fmtTime } from '../../../shared/util.ts';
@@ -29,7 +30,7 @@ function Lobby({ ctx, onTab }: { ctx: Ctx; onTab: (t: string) => void }) {
   const active = s.players.filter((p) => p.status === 'active').length;
   const waiting = s.players.filter((p) => p.status === 'waitlist').length;
   const opensAt = new Date(s.start).getTime() - START_EARLY;
-  const canStart = now >= opensAt;
+  const canStart = isFreeSchedule(s) || now >= opensAt;
   const info = formatInfo(s.format);
   return (
     <div className="stack">

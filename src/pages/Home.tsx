@@ -2,6 +2,7 @@ import { emailIssue, emailSuggestion, phoneIssue } from '../../shared/contact.ts
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { courtLabels, formatInfo, MANUAL_RETENTION_DAYS } from '../../shared/formats.ts';
+import { scheduleText } from '../../shared/schedule.ts';
 import type { Booking, Sport } from '../../shared/types.ts';
 import { fmtDate, fmtTime, normalizePhone } from '../../shared/util.ts';
 import { api, auth, type Me } from '../api.ts';
@@ -503,17 +504,16 @@ function HostHome({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
       {!me.account && <RenterPinCard has={!!me.renterPin} />}
 
-      {me.account && (
-        <section className="card stack rise">
+      <section className="card stack rise">
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <span className="icon-btn" style={{ background: 'var(--lime)', borderColor: 'transparent' }}>
               <Plus size={20} />
             </span>
             <div className="grow">
               <h3>Buat sesi manual</h3>
-              <p className="small mute">Pilih sendiri olahraga, tanggal, jam main, dan jumlah lapangan. Tidak perlu booking Wins Court.</p>
+              <p className="small mute">Pilih sendiri olahraga, tanggal, jam main, dan jumlah lapangan. Tidak terikat jadwal booking Wins Court.</p>
               <p className="tiny mute" style={{ marginTop: 4 }}>
-                Data pertandingan sesi manual disimpan {MANUAL_RETENTION_DAYS} hari setelah jam main. Akun kamu (nama, email, PIN) tetap tersimpan.
+                Data pertandingan sesi manual disimpan {MANUAL_RETENTION_DAYS} hari setelah terakhir dimainkan. {me.account ? 'Akun kamu (nama, email, PIN) tetap tersimpan.' : 'Data login kamu tetap tersimpan.'}
               </p>
             </div>
           </div>
@@ -521,7 +521,6 @@ function HostHome({ me, onLogout }: { me: Me; onLogout: () => void }) {
             <Plus size={16} /> Buat sesi manual
           </button>
         </section>
-      )}
 
       </div>
 
@@ -533,7 +532,7 @@ function HostHome({ me, onLogout }: { me: Me; onLogout: () => void }) {
         </div>
         {me.bookings.length === 0 && (
           <div className="card card-surface small mute">
-            Tidak ada booking Wins Court untuk 7 hari ke depan{me.account ? ' — pakai "Buat sesi manual" di atas.' : '.'}
+            Tidak ada booking Wins Court untuk 7 hari ke depan — pakai "Buat sesi manual" di atas.
           </div>
         )}
         {me.bookings.map((b, i) => {
@@ -594,7 +593,7 @@ function HostHome({ me, onLogout }: { me: Me; onLogout: () => void }) {
             </div>
             <h3>{s.name}</h3>
             <div className="small mute">
-              {fmtDate(s.start)} · {fmtTime(s.start)}–{fmtTime(s.end)} · {s.courts} lapangan
+              {scheduleText(s)} · {s.courts} lapangan
             </div>
             <div className="row small">
               <b>{s.players}</b> <span className="mute">pemain</span>

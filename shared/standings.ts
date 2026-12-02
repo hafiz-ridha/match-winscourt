@@ -57,7 +57,9 @@ export function playerStandings(s: Session): Standing[] {
     apply(m.a, sc.statA, sc.statB, w === 'a' ? 'w' : w === 'draw' ? 'd' : 'l');
     apply(m.b, sc.statB, sc.statA, w === 'b' ? 'w' : w === 'draw' ? 'd' : 'l');
   }
-  const list = [...map.values()].filter((st) => st.played > 0 || s.players.find((p) => p.id === st.id)?.status !== 'waitlist');
+  // Outlist (tidak hadir) tidak tampil di klasemen; poin & hasilnya kembali saat dimasukkan lagi.
+  const statusOf = (id: string) => s.players.find((p) => p.id === id)?.status;
+  const list = [...map.values()].filter((st) => statusOf(st.id) !== 'out' && (st.played > 0 || statusOf(st.id) !== 'waitlist'));
   const maxPlayed = Math.max(0, ...list.map((x) => x.played));
   for (const st of list) {
     st.comp = s.settings.compensation && st.played > 0 ? Math.round((st.pf / st.played) * (maxPlayed - st.played)) : 0;
@@ -68,7 +70,7 @@ export function playerStandings(s: Session): Standing[] {
 
 /** Unit = pasangan tetap (atau pemain untuk tunggal). */
 export function unitsOf(s: Session): { id: string; members: string[]; name: string }[] {
-  const active = s.players.filter((p) => p.status !== 'waitlist' && p.status !== 'left');
+  const active = s.players.filter((p) => p.status !== 'waitlist' && p.status !== 'left' && p.status !== 'out');
   if (s.teamSize === 1) return active.map((p) => ({ id: p.id, members: [p.id], name: p.name }));
   const byPair = new Map<string, string[]>();
   for (const p of active) {

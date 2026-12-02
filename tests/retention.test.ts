@@ -43,3 +43,11 @@ test(`sesi manual akun umum dihapus ${MANUAL_RETENTION_DAYS} hari setelah jam ma
   assert.equal(accounts.byHost('h1')?.email, 'rina@mail.com');
   assert.equal(accounts.byHost('h1')?.pin_hash, 'hash');
 });
+
+test('sesi manual yang dilanjutkan di hari lain: masa simpan dihitung dari terakhir dipakai', () => {
+  const s = session('manual-lanjut', 'MANUAL-ccc', MANUAL_RETENTION_DAYS + 5);
+  s.rescheduledAt = Date.now() - 2 * day;
+  sessions.save(s);
+  sessions.purgeManual(MANUAL_RETENTION_DAYS);
+  assert.ok(sessions.get('slug-manual-lanjut'), 'jadwal diubah 2 hari lalu: belum dihapus');
+});
