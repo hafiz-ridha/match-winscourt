@@ -201,7 +201,7 @@ export function ScoreBoard(p: Props) {
             <button
               className="finish"
               disabled={!started}
-              title={st.done ? 'Simpan skor akhir' : 'Selesai sekarang walau skor belum tuntas (bisa dilanjutkan lagi)'}
+              title={st.done ? 'Simpan skor akhir' : 'Finish sekarang walau skor belum tuntas: ronde jadi Paused, bisa di-Resume'}
               onClick={() => (st.done ? p.onFinish() : setConfirmEarly(true))}
             >
               <Check size={20} />
@@ -214,7 +214,7 @@ export function ScoreBoard(p: Props) {
         <Sheet open={confirmEarly} onClose={() => setConfirmEarly(false)} title="Finish sekarang?">
           <p className="small mute">
             Skor belum mencapai batas. Skor sementara <b className="num">{st.a}–{st.b}</b> disimpan dan dihitung di klasemen, lalu lapangan lanjut ke match / ronde berikutnya.
-            Match ini bisa <b>dilanjutkan lagi</b> nanti dari bagian "Match dijeda" di tab Lapangan (tombol Lanjutkan), skornya tidak hilang.
+            Rondenya ditandai <b>Paused</b> di tab Lapangan dan bisa di-<b>Resume</b> kapan saja, skor & pemain tidak hilang.
           </p>
           <button
             className="btn btn-primary btn-block"

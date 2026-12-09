@@ -3754,3 +3754,13 @@ input[type='range'] {
   border-color: transparent;
   color: var(--on-lime);
 }
+/* Ronde dijeda: match di-Finish sebelum skor tuntas, skor & pemain tersimpan, bisa dilanjutkan. */
+.up-round.paused {
+  border-style: dashed;
+  border-color: var(--warn, #d98a00);
+  background: linear-gradient(180deg, rgba(255, 184, 0, 0.1), var(--card) 60%);
+}
+.up-round.paused .up-no {
+  background: var(--warn, #d98a00);
+  color: #fff;
+}

@@ -56,5 +56,5 @@ test('selesai lebih awal untuk padel Game & Set', () => {
   const sc = matchScore(s, m);
   assert.equal(sc.winner, 'b');
   assert.equal(sc.statB, 2);
-  assert.throws(() => applyAction(s, { type: 'resumeMatch', matchId: courtNow(s, 0)!.match.id }, host), /tidak sedang dijeda/);
+  assert.throws(() => applyAction(s, { type: 'resumeMatch', matchId: courtNow(s, 0)!.match.id }, host), /tidak sedang paused/);
 });

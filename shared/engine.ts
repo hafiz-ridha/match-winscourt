@@ -529,8 +529,37 @@ function genBracket(s: Session, n: number): Round | null {
 /* API publik mesin                                                    */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Nomor ronde adalah LABEL tetap, bukan urutan main. Urutan main = posisi di s.rounds.
+ * Host bisa memainkan "Ronde 5" lebih dulu; ronde itu tetap bernama Ronde 5 di mana pun.
+ * Ronde baru memakai nomor terkecil yang belum dipakai.
+ */
+export function nextRoundNo(s: Session): number {
+  const used = new Set(s.rounds.map((r) => r.n));
+  let n = 1;
+  while (used.has(n)) n++;
+  return n;
+}
+
+/**
+ * Rapikan nomor ronde mendatang yang dibuat otomatis (belum disentuh & tidak dikunci) agar berurutan,
+ * tanpa mengubah nomor ronde yang sudah dimainkan, sedang berjalan, atau dipilih/dikunci host.
+ */
+export function tidyRoundNumbers(s: Session): void {
+  const free = s.rounds.filter((r) => !roundDone(r) && untouched(r));
+  const fixed = new Set(s.rounds.filter((r) => !free.includes(r)).map((r) => r.n));
+  let n = 1;
+  for (const r of free) {
+    while (fixed.has(n)) n++;
+    r.n = n++;
+  }
+}
+
+/** Posisi ronde dalam urutan main. */
+export const roundIndex = (s: Session, r: Round) => s.rounds.indexOf(r);
+
 export function generateRound(s: Session): Round | null {
-  const n = (lastOf(s.rounds)?.n ?? 0) + 1;
+  const n = nextRoundNo(s);
   switch (s.format) {
     case 'mexicano':
     case 'mixicano':
@@ -598,7 +627,6 @@ export function regenerateFuture(s: Session): void {
     }
     keep.push(r);
   }
-  keep.forEach((r, i) => (r.n = i + 1));
   s.rounds = keep;
   if (formatInfo(s.format).bracket && s.bracket && s.rounds.length === 0) initBracket(s);
   ensureRounds(s);
@@ -624,7 +652,7 @@ export function busyPlayers(s: Session, m: Match): string[] {
   for (const r of s.rounds) {
     for (const x of r.matches) {
       if (x === m || x.status === 'done') continue;
-      if (r.n < round.n || x.status === 'live' || x.events.length > 0)
+      if (s.rounds.indexOf(r) < s.rounds.indexOf(round) || x.status === 'live' || x.events.length > 0)
         for (const id of [...x.a, ...x.b]) if (ids.has(id)) busy.add(id);
     }
   }
@@ -680,8 +708,9 @@ export function dispatchCourts(s: Session): void {
       const r = now.round;
       // Match yang belum disentuh di ronde ini & ronde sesudahnya disusun ulang; yang sudah dimulai tetap.
       r.matches = r.matches.filter((m) => m.status !== 'scheduled' || m.events.length > 0 || !!m.final);
-      s.rounds = s.rounds.filter((x) => x === r ? x.matches.length > 0 : x.n < r.n || !untouched(x));
-      s.rounds.forEach((x, i) => (x.n = i + 1));
+      const at = s.rounds.indexOf(r);
+      s.rounds = s.rounds.filter((x, i) => (x === r ? x.matches.length > 0 : i < at || !untouched(x) || x.locked));
+      tidyRoundNumbers(s);
       fillRounds(s);
     }
   }
@@ -745,10 +774,11 @@ export function nextAppearance(s: Session, playerId: string): { round: Round; ma
     const now = courtNow(s, c);
     if (now && (now.match.a.includes(playerId) || now.match.b.includes(playerId))) return { round: now.round, match: now.match, inRounds: 0, blockedBy: now.blockedBy };
   }
-  const pending = s.rounds.filter((r) => r.n >= cur.n);
-  for (const r of pending) {
+  const from = s.rounds.indexOf(cur);
+  const pending = s.rounds.slice(from);
+  for (const [i, r] of pending.entries()) {
     const m = r.matches.find((x) => x.status !== 'done' && (x.a.includes(playerId) || x.b.includes(playerId)));
-    if (m) return { round: r, match: m, inRounds: r.n - cur.n };
+    if (m) return { round: r, match: m, inRounds: i };
   }
   return null;
 }

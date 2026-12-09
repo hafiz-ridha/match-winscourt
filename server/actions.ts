@@ -1,5 +1,5 @@
 import { avatarFits } from '../shared/avatars.ts';
-import { busyPlayers, currentRound, ensureRounds, initBracket, regenerateFuture, roundDone } from '../shared/engine.ts';
+import { busyPlayers, currentRound, ensureRounds, initBracket, nextRoundNo, regenerateFuture, roundDone, tidyRoundNumbers } from '../shared/engine.ts';
 import { formatInfo, MAX_COURTS } from '../shared/formats.ts';
 import { matchScore } from '../shared/standings.ts';
 import type { Gender, Level, Match, Player, PlayerStatus, Session, Side } from '../shared/types.ts';
@@ -85,7 +85,7 @@ function dropScheduled(s: Session, id: string): void {
     r.resting = r.resting.filter((x) => x !== id);
   }
   s.rounds = s.rounds.filter((r) => r.matches.length);
-  s.rounds.forEach((r, i) => (r.n = i + 1));
+  tidyRoundNumbers(s);
 }
 
 /** Terapkan aksi ke sesi. Mengembalikan true jika sesi berubah. */
@@ -275,7 +275,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
         }
       }
       if (!r.matches.length) s.rounds = s.rounds.filter((x) => x !== r);
-      s.rounds.forEach((x, i) => (x.n = i + 1));
+      tidyRoundNumbers(s);
       ensureRounds(s);
       break;
     }
@@ -316,8 +316,8 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
         if (roundDone(x) || x.matches.some(started)) at = i + 1;
       });
       rest.splice(at, 0, r);
-      rest.forEach((x, i) => (x.n = i + 1));
       s.rounds = rest;
+      // Nomor ronde TIDAK diubah: Ronde 5 yang dimainkan lebih dulu tetap tampil sebagai Ronde 5.
       // Dikunci agar tidak tersusun ulang otomatis (mis. saat pemain berubah) dan urutannya tetap.
       r.locked = true;
       break;
@@ -345,7 +345,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       }
       if (!matches.length) fail('Isi minimal satu match lengkap');
       s.rounds.push({
-        n: s.rounds.length + 1,
+        n: nextRoundNo(s),
         matches,
         resting: s.players.filter((p) => p.status === 'active' && !used.has(p.id)).map((p) => p.id),
         locked: true,
@@ -358,7 +358,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       const r = s.rounds.find((x) => x.n === a.n) ?? fail('Ronde tidak ditemukan', 404);
       if (r.matches.some((m) => m.status !== 'scheduled' || m.events.length)) fail('Ronde sudah berjalan');
       s.rounds = s.rounds.filter((x) => x !== r);
-      s.rounds.forEach((x, i) => (x.n = i + 1));
+      tidyRoundNumbers(s);
       break;
     }
     case 'finish': {
@@ -528,12 +528,12 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       scorer();
       running();
       const m = findMatch(s, a.matchId);
-      if (!m.paused || m.status !== 'done') fail('Match ini tidak sedang dijeda');
+      if (!m.paused || m.status !== 'done') fail('Match ini tidak sedang paused');
       const round = s.rounds.find((r) => r.matches.includes(m))!;
-      if (formatInfo(s.format).dynamic && s.rounds.some((r) => r.n > round.n && r.matches.some((x) => x.status !== 'scheduled' || x.events.length)))
+      if (formatInfo(s.format).dynamic && s.rounds.some((r, i) => i > s.rounds.indexOf(round) && r.matches.some((x) => x.status !== 'scheduled' || x.events.length)))
         fail('Ronde setelahnya sudah berjalan');
       const busyCourt = s.rounds.flatMap((r) => r.matches).find((x) => x !== m && x.court === m.court && x.status !== 'done' && (x.status === 'live' || x.events.length));
-      if (busyCourt) fail('Lapangan ini masih dipakai match lain. Selesaikan dulu, lalu lanjutkan.');
+      if (busyCourt) fail('Lapangan ini masih dipakai match lain. Selesaikan dulu, lalu resume.');
       const busy = s.rounds.flatMap((r) => r.matches).filter((x) => x !== m && x.status !== 'done' && (x.status === 'live' || x.events.length)).flatMap((x) => [...x.a, ...x.b]);
       const clash = [...m.a, ...m.b].filter((id) => busy.includes(id));
       if (clash.length) fail(`${clash.map((id) => findPlayer(s, id).name).join(', ')} sedang main di lapangan lain`);
@@ -547,7 +547,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       running();
       const m = findMatch(s, a.matchId);
       const round = s.rounds.find((r) => r.matches.includes(m))!;
-      const later = s.rounds.filter((r) => r.n > round.n && r.matches.some((x) => x.status !== 'scheduled'));
+      const later = s.rounds.filter((r, i) => i > s.rounds.indexOf(round) && r.matches.some((x) => x.status !== 'scheduled'));
       if (later.length && formatInfo(s.format).dynamic) fail('Ronde setelahnya sudah berjalan');
       m.status = m.events.length ? 'live' : 'scheduled';
       m.final = undefined;

@@ -4,7 +4,8 @@ import { formatInfo } from '../../../shared/formats.ts';
 import { isFreeSchedule } from '../../../shared/schedule.ts';
 import { refereeDuties } from '../../../shared/referee.ts';
 import { matchScore } from '../../../shared/standings.ts';
-import type { Session } from '../../../shared/types.ts';
+import type { Match, Session } from '../../../shared/types.ts';
+import { computeScore, scoreSummary } from '../../../shared/scoring.ts';
 import { fmtTime } from '../../../shared/util.ts';
 import { useNow } from '../../api.ts';
 import { CourtArt } from '../../components/CourtArt.tsx';
@@ -87,12 +88,19 @@ function Live({ ctx }: { ctx: Ctx }) {
   const playing = new Set(nows.flatMap((n) => (n ? [...n.match.a, ...n.match.b] : [])));
   const waiting = s.players.filter((p) => p.status === 'active' && !playing.has(p.id));
   const liveCount = nows.filter((n) => n && n.match.status === 'live').length;
-  const past = s.rounds.filter((r) => roundDone(r)).reverse();
+  // Ronde dijeda: ada match yang di-Finish sebelum skornya tuntas. Ditampilkan di daftar ronde (bukan riwayat)
+  // dengan skor & pemain tersimpan, dan bisa dilanjutkan.
+  const pausedRounds = s.rounds.filter((r) => r.matches.some((m) => m.paused && m.status === 'done'));
+  const past = s.rounds.filter((r) => roundDone(r) && !pausedRounds.includes(r)).reverse();
   const me = playerId ? nextAppearance(s, playerId) : null;
   const meP = s.players.find((p) => p.id === playerId);
   const duties = refereeDuties(s, playerId);
   const nav = useNavigate();
-  const paused = s.rounds.flatMap((r) => r.matches.filter((m) => m.paused && m.status === 'done').map((m) => ({ m, n: r.n })));
+  const resume = (m: Match) =>
+    run(async () => {
+      await ctx.act({ type: 'resumeMatch', matchId: m.id });
+      nav(`/s/${s.slug}/wasit?m=${m.id}`);
+    }, 'Ronde di-resume');
 
   return (
     <div className="lay2 tall3 main-side">
@@ -172,45 +180,6 @@ function Live({ ctx }: { ctx: Ctx }) {
         </section>
       ) : null}
 
-      {paused.length > 0 && (
-        <section className="card stack c1" style={{ gap: 8 }}>
-          <div className="row-between">
-            <h3>Match dijeda · {paused.length}</h3>
-            <span className="tiny mute">skor sementara</span>
-          </div>
-          <p className="tiny mute">Diselesaikan sebelum skor tuntas. Skor sementara sudah dihitung di klasemen; lanjutkan kapan saja saat lapangan kosong.</p>
-          {paused.map(({ m, n }) => {
-            const sc = matchScore(s, m);
-            return (
-              <div key={m.id} className="row" style={{ gap: 8 }}>
-                <span className="chip tiny">{shortCourt(s, m.court)}</span>
-                <span className="grow small">
-                  {teamNames(s, m.a)} <span className="mute">vs</span> {teamNames(s, m.b)}
-                  <span className="tiny mute"> · Ronde {n}</span>
-                </span>
-                <b className="num small">
-                  {sc.a}-{sc.b}
-                </b>
-                {canScoreMatch(ctx, m) && (
-                  <button
-                    className="btn btn-primary btn-xs"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await ctx.act({ type: 'resumeMatch', matchId: m.id });
-                        nav(`/s/${s.slug}/wasit?m=${m.id}`);
-                      }, 'Match dilanjutkan')
-                    }
-                  >
-                    Lanjutkan
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      )}
-
       {!cur && (
         <div className="card card-surface stack center c1">
           <p className="mute small">
@@ -242,12 +211,28 @@ function Live({ ctx }: { ctx: Ctx }) {
       )}
 
       <div className="stack-lg c2 r13">
-      {upcoming.length > 0 ? (
+      {upcoming.length > 0 || pausedRounds.length > 0 ? (
         <section className="stack">
           <div>
             <div className="eyebrow">Berikutnya</div>
-            <h2>{upcoming.length} ronde ke depan</h2>
+            <h2>
+              {upcoming.length} ronde ke depan
+              {pausedRounds.length > 0 && <span className="mute"> · {pausedRounds.length} paused</span>}
+            </h2>
           </div>
+          {pausedRounds.map((r, i) => (
+            <UpcomingRound
+              key={`p${r.n}`}
+              s={s}
+              r={r}
+              index={i}
+              playerId={playerId}
+              busy={busy}
+              paused
+              onResume={(m) => (canScoreMatch(ctx, m) ? resume(m) : undefined)}
+              canResume={(m) => canScoreMatch(ctx, m)}
+            />
+          ))}
           {upcoming.map((r, i) => (
             <UpcomingRound
               key={r.n}
@@ -280,6 +265,14 @@ function Live({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** Skor tersimpan match paused: set/game + poin game berjalan (mis. "1-0 · 15-0"). */
+function pausedScore(s: Session, m: Match): string {
+  const st = computeScore(m, s.rules);
+  const main = scoreSummary(st, s.rules).replace(/-/g, '–');
+  const pts = s.rules.kind !== 'rally' && s.rules.kind !== 'points' && (st.gameA ?? '0') + (st.gameB ?? '0') !== '00' ? ` · ${st.gameA}–${st.gameB}` : '';
+  return main + pts;
+}
+
 /** Kartu ronde mendatang: tiap lapangan jadi kartu mini dengan avatar, ronde terdekat ditonjolkan. */
 function UpcomingRound({
   s,
@@ -288,6 +281,9 @@ function UpcomingRound({
   playerId,
   onPlayNow,
   busy,
+  paused,
+  onResume,
+  canResume,
 }: {
   s: Session;
   r: Session['rounds'][number];
@@ -296,6 +292,10 @@ function UpcomingRound({
   /** Host: mainkan ronde ini sekarang (lompat ke depan antrean). */
   onPlayNow?: () => void;
   busy?: boolean;
+  /** Ronde dijeda: tampilkan skor tersimpan & tombol Lanjutkan per match yang dijeda. */
+  paused?: boolean;
+  onResume?: (m: Match) => void;
+  canResume?: (m: Match) => boolean;
 }) {
   const mine = !!playerId && r.matches.some((m) => isMine(m, playerId));
   const restingMe = !!playerId && r.resting.includes(playerId);
@@ -314,17 +314,20 @@ function UpcomingRound({
     </div>
   );
   return (
-    <div className={`up-round rise${index === 0 ? ' next' : ''}${mine ? ' mine' : ''}`} style={{ animationDelay: `${index * 60}ms` }}>
+    <div className={`up-round rise${!paused && index === 0 ? ' next' : ''}${paused ? ' paused' : ''}${mine ? ' mine' : ''}`} style={{ animationDelay: `${index * 60}ms` }}>
       <div className="up-head">
         <span className="up-no num">{r.n}</span>
         <div className="grow">
           <b>Ronde {r.n}</b>
-          <div className="tiny mute">{index === 0 ? 'Main setelah ronde ini' : `${index + 1} ronde lagi`}</div>
+          <div className="tiny mute">
+            {paused ? 'Paused · skor & pemain tersimpan, bisa di-resume' : index === 0 ? 'Main setelah ronde ini' : `${index + 1} ronde lagi`}
+          </div>
         </div>
-        {r.locked && <Lock size={14} />}
-        {mine && <span className="chip chip-lime tiny">Kamu main</span>}
-        {restingMe && <span className="chip tiny">Kamu istirahat</span>}
-        {index === 0 && !mine && !restingMe && <span className="chip chip-dark tiny">Berikutnya</span>}
+        {r.locked && !paused && <Lock size={14} />}
+        {paused && <span className="chip chip-warn tiny">Paused</span>}
+        {!paused && mine && <span className="chip chip-lime tiny">Kamu main</span>}
+        {!paused && restingMe && <span className="chip tiny">Kamu istirahat</span>}
+        {!paused && index === 0 && !mine && !restingMe && <span className="chip chip-dark tiny">Berikutnya</span>}
       </div>
       <div className="up-matches">
         {r.matches.map((m) => (
@@ -335,9 +338,21 @@ function UpcomingRound({
             </div>
             <div className="up-teams">
               {team(m.a)}
-              <span className="up-vs">VS</span>
+              {paused && (m.events.length > 0 || m.final) ? (
+                <span className="up-vs num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
+                  {pausedScore(s, m)}
+                </span>
+              ) : (
+                <span className="up-vs">VS</span>
+              )}
               {team(m.b, true)}
             </div>
+            {paused && m.paused && m.status === 'done' && onResume && canResume?.(m) && (
+              <button className="btn btn-primary btn-sm btn-block" disabled={busy} onClick={() => onResume(m)}>
+                Resume
+              </button>
+            )}
+            {paused && m.status === 'done' && !m.paused && <div className="tiny mute center">Selesai</div>}
           </div>
         ))}
       </div>
@@ -385,7 +400,7 @@ function History({ s, rounds }: { s: Session; rounds: Session['rounds'] }) {
                   <b className="num">
                     {sc.a}-{sc.b}
                   </b>
-                  {m.paused && <span className="chip chip-warn tiny">dijeda</span>}
+                  {m.paused && <span className="chip chip-warn tiny">paused</span>}
                 </div>
               );
             })}

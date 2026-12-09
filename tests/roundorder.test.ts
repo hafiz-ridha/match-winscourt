@@ -23,12 +23,26 @@ test('pilih ronde manual: ronde terakhir dimainkan sekarang', () => {
   const s = session(1);
   assert.ok(s.rounds.length >= 4);
   const last = s.rounds[s.rounds.length - 1];
+  const label = last.n;
   const ids = last.matches.map((m) => m.id);
   applyAction(s, { type: 'playRoundNow', n: last.n }, host);
   assert.equal(s.rounds[0], last, 'ronde terakhir jadi ronde pertama');
-  assert.equal(last.n, 1);
-  assert.deepEqual(s.rounds.map((r) => r.n), s.rounds.map((_, i) => i + 1));
-  assert.equal(courtNow(s, 0)!.match.id, ids[0], 'lapangan langsung memainkan ronde pilihan');
+  assert.equal(last.n, label, 'nomor ronde tetap (Ronde 5 tetap Ronde 5)');
+  assert.equal(new Set(s.rounds.map((r) => r.n)).size, s.rounds.length, 'nomor ronde unik');
+  const now = courtNow(s, 0)!;
+  assert.equal(now.match.id, ids[0], 'lapangan langsung memainkan ronde pilihan');
+  assert.equal(now.round.n, label, 'papan wasit & kartu lapangan menampilkan nomor ronde yang sama');
+
+  // Selesaikan ronde pilihan: ronde berikutnya adalah ronde 1, 2, ... (yang belum dimainkan), nomor tetap.
+  const m = now.match;
+  for (let i = 0; i < 21; i++) applyAction(s, { type: 'point', matchId: m.id, side: 'a' }, host);
+  if (m.status !== 'done') applyAction(s, { type: 'finishMatch', matchId: m.id }, host);
+  assert.equal(courtNow(s, 0)!.round.n, 1);
+  assert.equal(last.n, label, 'setelah selesai tetap tercatat sebagai ronde semula');
+  // Pemain berubah (jadwal disusun ulang): nomor ronde yang sudah dimainkan tidak berubah.
+  applyAction(s, { type: 'addPlayers', names: ['Kiki'] }, host);
+  assert.equal(last.n, label);
+  assert.equal(new Set(s.rounds.map((r) => r.n)).size, s.rounds.length, 'tetap unik setelah disusun ulang');
   assert.throws(() => applyAction(s, { type: 'playRoundNow', n: 1 }, { host: false, referee: true }), /host/);
 });
 

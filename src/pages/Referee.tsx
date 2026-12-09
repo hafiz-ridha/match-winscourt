@@ -171,7 +171,7 @@ export function Referee() {
         onTarget={(target) => push({ type: 'target', matchId: m.id, target })}
         onFinishEarly={() => {
           push({ type: 'finishMatch', matchId: m.id, early: true });
-          toast('Match dijeda. Bisa dilanjutkan lagi dari kartu match.');
+          toast('Ronde paused. Bisa di-Resume dari tab Lapangan.');
           const next = new URLSearchParams(params);
           next.delete('m');
           setParams(next, { replace: true });
