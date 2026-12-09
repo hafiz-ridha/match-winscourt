@@ -6,11 +6,14 @@ import { useEffect, useState } from 'react';
 import { Download, Lock, Share, Trophy } from '../../components/Icons.tsx';
 import { Medal } from '../../components/Medal.tsx';
 import { Avatar, useToast } from '../../components/ui.tsx';
+import { chibiImage } from '../../components/ChibiHead.tsx';
+import { avatarOf } from '../../../shared/avatars.ts';
 import { drawRankImage, rankFileName } from './rankImage.ts';
-import type { Ctx } from './helpers.ts';
+import { podiumFileName, podiumImage, type Ctx } from './helpers.ts';
+import { championText, podiumFaces, podiumOf } from './podium.ts';
 
 /** Pemain di balik satu baris peringkat: pemain itu sendiri, atau anggota tim (peringkat tim). */
-function membersOf(s: Session | undefined, id: string) {
+export function membersOf(s: Session | undefined, id: string) {
   if (!s) return [];
   const p = s.players.find((x) => x.id === id);
   if (p) return [p];
@@ -39,7 +42,7 @@ export function StandingsTable({
       <table className="table">
         <thead>
           <tr>
-            <th style={{ textAlign: 'left' }}>#</th>
+            <th style={{ textAlign: 'center' }}>#</th>
             <th>Nama</th>
             <th title="Main">M</th>
             <th title="Menang-Seri-Kalah">M-S-K</th>
@@ -52,7 +55,11 @@ export function StandingsTable({
         <tbody>
           {list.map((x, i) => (
             <tr key={x.id} className={`${i === 0 && x.played > 0 ? 'top1' : ''}${x.id === mine ? ' mine' : ''}`}>
-              <td className="rank">{i < 3 && x.played > 0 ? <Medal rank={(i + 1) as 1 | 2 | 3} /> : i + 1}</td>
+              <td className="rank">
+                <span className="rank-cell">
+                  {i < 3 && x.played > 0 ? <Medal rank={(i + 1) as 1 | 2 | 3} /> : <span className="rank-num num">{i + 1}</span>}
+                </span>
+              </td>
               <td>
                 <span className="rank-name">
                   {membersOf(s, x.id).length > 0 && (
@@ -85,29 +92,47 @@ export function StandingsTable({
 }
 
 /**
- * Tombol bagikan gambar peringkat. Gambar dibuat lebih dulu di latar, supaya saat tombol diketuk
+ * Tombol bagikan gambar. Gambar dibuat lebih dulu di latar, supaya saat tombol diketuk
  * menu share langsung terbuka (iPhone hanya mengizinkan share tepat setelah ketukan).
  */
-function ShareRank({ s, list, title }: { s: Session; list: Standing[]; title: string }) {
+function PreparedShare({
+  sig,
+  make,
+  fileName,
+  label,
+  shareTitle,
+  done,
+  primary,
+  icon,
+}: {
+  sig: string;
+  make: () => Promise<Blob | null>;
+  fileName: string;
+  label: string;
+  shareTitle: string;
+  done: string;
+  primary?: boolean;
+  icon?: React.ReactNode;
+}) {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
-  const sig = s.name + JSON.stringify(list.map((x) => [x.name, x.played, x.won, x.draw, x.lost, x.total]));
   useEffect(() => {
     let alive = true;
+    setFile(null);
     (async () => {
       try {
         await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
       } catch {
         /* lanjut */
       }
-      const c = drawRankImage(s, list, title);
-      c.toBlob((b) => alive && b && setFile(new File([b], rankFileName(s), { type: 'image/png' })), 'image/png');
+      const b = await make().catch(() => null);
+      if (alive && b) setFile(new File([b], fileName, { type: 'image/png' }));
     })();
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, title]);
+  }, [sig]);
 
   const download = () => {
     if (!file) return;
@@ -125,24 +150,81 @@ function ShareRank({ s, list, title }: { s: Session; list: Standing[]; title: st
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
     if (nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title: `Peringkat ${s.name}`, text: `Peringkat ${s.name} · match.wins-court.com` });
+        await nav.share({ files: [file], title: shareTitle, text: `${shareTitle} · match.wins-court.com` });
       } catch {
         /* dibatalkan */
       }
     } else {
       download();
-      toast('Gambar peringkat diunduh');
+      toast(done);
     }
   };
   return (
     <div className="row">
-      <button className="btn btn-dark grow" disabled={!file} onClick={share}>
-        <Share size={18} /> Bagikan peringkat
+      <button className={`btn ${primary ? 'btn-primary' : 'btn-dark'} grow`} disabled={!file} onClick={share}>
+        {icon ?? <Share size={18} />} {label}
       </button>
-      <button className="btn btn-ghost" disabled={!file} onClick={download} aria-label="Unduh gambar peringkat" title="Unduh gambar">
+      <button className="btn btn-ghost" disabled={!file} onClick={download} aria-label={`Unduh: ${label}`} title="Unduh gambar">
         <Download size={18} />
       </button>
     </div>
+  );
+}
+
+const canvasBlob = (c: HTMLCanvasElement) => new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+
+function ShareRank({ s, list, title }: { s: Session; list: Standing[]; title: string }) {
+  const sig =
+    title +
+    s.name +
+    JSON.stringify(list.map((x) => [x.name, x.played, x.won, x.draw, x.lost, x.total, membersOf(s, x.id).map((p) => `${p.gender}${p.avatar ?? ''}`)]));
+  return (
+    <PreparedShare
+      sig={sig}
+      fileName={rankFileName(s)}
+      label="Bagikan peringkat"
+      shareTitle={`Peringkat ${s.name}`}
+      done="Gambar peringkat diunduh"
+      make={async () => {
+        // Avatar tiap baris (pemain, atau anggota tim) digambar ke kanvas.
+        const faces = new Map<string, HTMLImageElement[]>();
+        await Promise.all(
+          list.slice(0, 24).map(async (x) => {
+            try {
+              const ps = membersOf(s, x.id);
+              faces.set(x.id, await Promise.all(ps.map((p) => chibiImage(avatarOf(p), p.gender === 'F' ? '#2BC58A' : '#C6FF3D', 160))));
+            } catch {
+              /* tanpa avatar */
+            }
+          }),
+        );
+        return canvasBlob(drawRankImage(s, list, title, faces));
+      }}
+    />
+  );
+}
+
+/** Bagikan juara 1–3 (tangga podium + avatar) kapan saja, juga saat sesi masih berjalan. */
+function SharePodium({ s }: { s: Session }) {
+  const pod = podiumOf(s);
+  if (!pod.list.length) return null;
+  const sig =
+    s.status +
+    s.name +
+    JSON.stringify(pod) +
+    JSON.stringify(playerStandings(s).slice(3, 7).map((x) => [x.name, x.total, x.won])) +
+    JSON.stringify(pod.list.flatMap((e) => podiumFaces(e)).map((id) => s.players.find((p) => p.id === id)).map((p) => `${p?.gender}${p?.avatar ?? ''}`));
+  return (
+    <PreparedShare
+      sig={sig}
+      primary
+      icon={<Trophy size={18} />}
+      fileName={podiumFileName(s)}
+      label={s.status === 'finished' ? 'Bagikan juara 1–3' : 'Bagikan juara sementara 1–3'}
+      shareTitle={`${s.name} · Juara: ${championText(pod)}`}
+      done="Gambar juara diunduh"
+      make={() => podiumImage(s)}
+    />
   );
 }
 
@@ -194,7 +276,10 @@ export function RankTab({ ctx }: { ctx: Ctx }) {
   const shareTeams = info.fixedPairs && s.teamSize === 2;
   return (
     <div className="stack-lg rank-tab">
-      <ShareRank s={s} list={shareTeams ? teamStandings(s) : players} title={shareTeams ? 'Peringkat tim' : ''} />
+      <div className="stack" style={{ gap: 8 }}>
+        <SharePodium s={s} />
+        <ShareRank s={s} list={shareTeams ? teamStandings(s) : players} title={shareTeams ? 'Peringkat tim' : ''} />
+      </div>
       {s.settings.hideLeaderboard && isHost && <div className="banner banner-warn">Peringkat disembunyikan dari pemain sampai sesi selesai.</div>}
       {clubs && (
         <div className="card hero stack">
@@ -227,7 +312,7 @@ export function RankTab({ ctx }: { ctx: Ctx }) {
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'left' }}>#</th>
+                    <th style={{ textAlign: 'center' }}>#</th>
                     <th>Tim</th>
                     <th>Menang</th>
                     <th>Selisih</th>

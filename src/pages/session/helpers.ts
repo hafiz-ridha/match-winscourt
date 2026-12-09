@@ -60,9 +60,13 @@ export function exportCsv(s: Session) {
   download(`${s.name.replace(/[^\w-]+/g, '_')}.csv`, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 }
 
-/** Gambar hasil sesi 1080×1350 (WhatsApp/Instagram): podium juara 1–3 + peringkat berikutnya. */
-export async function shareImage(s: Session) {
+/**
+ * Gambar juara 1080×1350 (WhatsApp/Instagram): tangga podium juara 1–3 dengan avatar + peringkat berikutnya.
+ * Bisa dibuat kapan saja: sesi selesai = "HASIL SESI", sesi berjalan = "JUARA SEMENTARA".
+ */
+export async function podiumImage(s: Session): Promise<Blob> {
   await document.fonts?.ready;
+  const live = s.status !== 'finished';
   const W = 1080;
   const H = 1350;
   const P = 72;
@@ -99,7 +103,7 @@ export async function shareImage(s: Session) {
   g.fillStyle = LIME;
   g.fillText('Court', P + g.measureText('Wins ').width, 112);
   g.font = F(800, 22);
-  const lab = 'HASIL SESI';
+  const lab = live ? 'JUARA SEMENTARA' : 'HASIL SESI';
   const lw = g.measureText(lab).width + 40;
   g.fillStyle = LIME;
   roundRect(g, W - P - lw, 78, lw, 46, 23);
@@ -129,7 +133,7 @@ export async function shareImage(s: Session) {
   g.textAlign = 'center';
   g.font = F(600, 24, 'Inter, sans-serif');
   g.fillStyle = 'rgba(255,255,255,0.6)';
-  g.fillText(pod.club ? (pod.club.winner ? `CLUB VS CLUB · KLUB ${pod.club.winner} MENANG (${pod.club.a}–${pod.club.b})` : `CLUB VS CLUB · SERI ${pod.club.a}–${pod.club.b}`) : 'JUARA SESI', W / 2, 330);
+  g.fillText(pod.club ? (pod.club.winner ? `CLUB VS CLUB · KLUB ${pod.club.winner} MENANG (${pod.club.a}–${pod.club.b})` : `CLUB VS CLUB · SERI ${pod.club.a}–${pod.club.b}`) : live ? 'JUARA SEMENTARA · SESI MASIH BERJALAN' : 'JUARA SESI', W / 2, 330);
   // Avatar chibi juara (gagal dimuat = tanpa avatar, gambar tetap jadi).
   const faces = new Map<number, HTMLImageElement[]>();
   await Promise.all(
@@ -232,8 +236,17 @@ export async function shareImage(s: Session) {
   g.fillStyle = 'rgba(255,255,255,0.5)';
   g.fillText('Matchmaking & skor badminton · padel — Wins Court', W / 2, H - 42);
 
-  const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
-  const file = new File([blob], 'hasil-sesi.png', { type: 'image/png' });
+  return new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+}
+
+export const podiumFileName = (s: Session) =>
+  `juara-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sesi'}.png`;
+
+/** Bagikan gambar juara (dibuat saat itu juga; untuk iPhone lebih andal memakai file yang sudah disiapkan). */
+export async function shareImage(s: Session) {
+  const pod = podiumOf(s);
+  const blob = await podiumImage(s);
+  const file = new File([blob], podiumFileName(s), { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: `${s.name} · Juara: ${championText(pod)}` });
@@ -242,7 +255,7 @@ export async function shareImage(s: Session) {
       /* dibatalkan, lanjut unduh */
     }
   }
-  download('hasil-sesi.png', blob);
+  download(podiumFileName(s), blob);
 }
 
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

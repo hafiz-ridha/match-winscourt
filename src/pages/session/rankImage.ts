@@ -26,7 +26,7 @@ function clip(ctx: CanvasRenderingContext2D, s: string, max: number) {
   return t + '…';
 }
 
-export function drawRankImage(s: Session, list: Standing[], title: string): HTMLCanvasElement {
+export function drawRankImage(s: Session, list: Standing[], title: string, faces?: Map<string, HTMLImageElement[]>): HTMLCanvasElement {
   const W = 1080;
   const P = 72;
   const rows = list.slice(0, MAX_ROWS);
@@ -123,11 +123,32 @@ export function drawRankImage(s: Session, list: Standing[], title: string): HTML
       ctx.textBaseline = 'middle';
       ctx.fillText(String(rank), col.rank, cy + 1);
     }
+    // Avatar (tim: bertumpuk), lalu nama.
+    const imgs = faces?.get(x.id) ?? [];
+    const AV = 54;
+    const step = AV - 16;
+    let nameX = col.name;
+    imgs.forEach((img, k) => {
+      const ax = col.name + k * step;
+      ctx.save();
+      roundRect(ctx, ax, cy - AV / 2, AV, AV, 17);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.fillRect(ax, cy - AV / 2, AV, AV);
+      ctx.drawImage(img, ax + 3, cy - AV / 2 + 3, AV - 6, AV - 6);
+      ctx.restore();
+    });
+    if (imgs.length) nameX = col.name + AV + (imgs.length - 1) * step + 16;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = F(medal ? 800 : 700, 32);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(clip(ctx, x.name, col.m - col.name - 50), col.name, cy + 1);
+    ctx.fillText(clip(ctx, x.name, col.m - nameX - 50), nameX, cy + 1);
     ctx.textAlign = 'center';
     ctx.font = F(600, 28);
     ctx.fillStyle = 'rgba(255,255,255,0.75)';

@@ -812,8 +812,8 @@ details.adv[open] summary .chev {
   font-variant-numeric: tabular-nums;
 }
 .table td.rank {
-  width: 28px;
-  text-align: left;
+  width: 34px;
+  text-align: center;
   font-family: var(--display);
   font-weight: 800;
   color: var(--mute);
@@ -3840,4 +3840,27 @@ input[type='range'] {
   color: var(--mute);
   border: 0;
   cursor: default;
+}
+
+/* Kolom # peringkat: medali & nomor sama lebar dan sejajar (nomor di tengah koin medali). */
+.rank-cell {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+}
+.rank-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 1;
+  transform: translateY(3px); /* sejajar dengan koin medali (koin di bawah pita) */
+}
+.table th:first-child {
+  text-align: center !important;
 }
