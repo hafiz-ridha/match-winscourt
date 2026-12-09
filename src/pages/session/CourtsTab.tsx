@@ -90,8 +90,17 @@ function Live({ ctx }: { ctx: Ctx }) {
   const liveCount = nows.filter((n) => n && n.match.status === 'live').length;
   // Ronde dijeda: ada match yang di-Finish sebelum skornya tuntas. Ditampilkan di daftar ronde (bukan riwayat)
   // dengan skor & pemain tersimpan, dan bisa dilanjutkan.
-  const pausedRounds = s.rounds.filter((r) => r.matches.some((m) => m.paused && m.status === 'done'));
-  const past = s.rounds.filter((r) => roundDone(r) && !pausedRounds.includes(r)).reverse();
+  // Multi lapangan: kartu Paused hanya memuat match yang paused; match lain di ronde itu tetap di tempatnya
+  // (lapangan, berikutnya, atau riwayat).
+  const isPaused = (m: Match) => !!m.paused && m.status === 'done';
+  const pausedRounds = s.rounds
+    .filter((r) => r.matches.some(isPaused))
+    .map((r) => ({ ...r, matches: r.matches.filter(isPaused) }));
+  const past = s.rounds
+    .filter((r) => roundDone(r))
+    .map((r) => ({ ...r, matches: r.matches.filter((m) => !isPaused(m)) }))
+    .filter((r) => r.matches.length > 0)
+    .reverse();
   const me = playerId ? nextAppearance(s, playerId) : null;
   const meP = s.players.find((p) => p.id === playerId);
   const duties = refereeDuties(s, playerId);
@@ -352,7 +361,6 @@ function UpcomingRound({
                 Resume
               </button>
             )}
-            {paused && m.status === 'done' && !m.paused && <div className="tiny mute center">Selesai</div>}
           </div>
         ))}
       </div>

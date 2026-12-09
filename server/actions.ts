@@ -532,8 +532,14 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       const round = s.rounds.find((r) => r.matches.includes(m))!;
       if (formatInfo(s.format).dynamic && s.rounds.some((r, i) => i > s.rounds.indexOf(round) && r.matches.some((x) => x.status !== 'scheduled' || x.events.length)))
         fail('Ronde setelahnya sudah berjalan');
-      const busyCourt = s.rounds.flatMap((r) => r.matches).find((x) => x !== m && x.court === m.court && x.status !== 'done' && (x.status === 'live' || x.events.length));
-      if (busyCourt) fail('Lapangan ini masih dipakai match lain. Selesaikan dulu, lalu resume.');
+      // Lapangan asal masih dipakai? Pindah ke lapangan lain yang kosong (multi lapangan).
+      const courtBusy = (c: number) =>
+        s.rounds.flatMap((r) => r.matches).some((x) => x !== m && x.court === c && x.status !== 'done' && (x.status === 'live' || x.events.length > 0));
+      if (courtBusy(m.court)) {
+        const free = Array.from({ length: s.courts }, (_, c) => c).find((c) => !courtBusy(c));
+        if (free === undefined) fail(s.courts > 1 ? 'Semua lapangan sedang dipakai. Selesaikan salah satu dulu, lalu resume.' : 'Lapangan ini masih dipakai match lain. Selesaikan dulu, lalu resume.');
+        m.court = free!;
+      }
       const busy = s.rounds.flatMap((r) => r.matches).filter((x) => x !== m && x.status !== 'done' && (x.status === 'live' || x.events.length)).flatMap((x) => [...x.a, ...x.b]);
       const clash = [...m.a, ...m.b].filter((id) => busy.includes(id));
       if (clash.length) fail(`${clash.map((id) => findPlayer(s, id).name).join(', ')} sedang main di lapangan lain`);

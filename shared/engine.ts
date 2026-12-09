@@ -688,7 +688,9 @@ export function dispatchCourts(s: Session): void {
   if (s.status !== 'running') return;
   for (let c = 0; c < s.courts; c++) {
     const now = courtNow(s, c);
-    if (!now || !now.blockedBy.length || now.round.locked) continue;
+    // Ronde manual: lapangan dipilih host, jangan ditukar. Ronde terkunci lain (mis. dipilih "Mainkan sekarang")
+    // boleh ditukar lapangannya di dalam ronde yang sama, tapi tidak disusun ulang.
+    if (!now || !now.blockedBy.length || now.round.manual) continue;
     const alt = now.round.matches.find(
       (x) =>
         x !== now.match &&
@@ -704,7 +706,7 @@ export function dispatchCourts(s: Session): void {
       continue;
     }
     // Tidak ada yang bisa ditukar: format rotasi bebas menyusun ulang match berikutnya dari pemain yang sedang bebas.
-    if (COURT_FLOW.includes(s.format) && freePlayers(s).length >= s.teamSize * 2) {
+    if (!now.round.locked && COURT_FLOW.includes(s.format) && freePlayers(s).length >= s.teamSize * 2) {
       const r = now.round;
       // Match yang belum disentuh di ronde ini & ronde sesudahnya disusun ulang; yang sudah dimulai tetap.
       r.matches = r.matches.filter((m) => m.status !== 'scheduled' || m.events.length > 0 || !!m.final);
