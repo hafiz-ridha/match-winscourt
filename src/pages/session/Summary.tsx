@@ -100,7 +100,7 @@ export function Summary({ ctx }: { ctx: Ctx }) {
         </div>
       )}
 
-      <StandingsTable list={players} mine={playerId} showComp={s.settings.compensation} title="Peringkat akhir" />
+      <StandingsTable s={s} list={players} mine={playerId} showComp={s.settings.compensation} title="Peringkat akhir" />
     </div>
   );
 }

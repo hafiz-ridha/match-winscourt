@@ -5,11 +5,33 @@ import type { Session, Standing } from '../../../shared/types.ts';
 import { useEffect, useState } from 'react';
 import { Download, Lock, Share, Trophy } from '../../components/Icons.tsx';
 import { Medal } from '../../components/Medal.tsx';
-import { useToast } from '../../components/ui.tsx';
+import { Avatar, useToast } from '../../components/ui.tsx';
 import { drawRankImage, rankFileName } from './rankImage.ts';
 import type { Ctx } from './helpers.ts';
 
-export function StandingsTable({ list, mine, showComp, title }: { list: Standing[]; mine?: string | null; showComp: boolean; title?: string }) {
+/** Pemain di balik satu baris peringkat: pemain itu sendiri, atau anggota tim (peringkat tim). */
+function membersOf(s: Session | undefined, id: string) {
+  if (!s) return [];
+  const p = s.players.find((x) => x.id === id);
+  if (p) return [p];
+  const u = unitsOf(s).find((x) => x.id === id);
+  return (u?.members ?? []).map((m) => s.players.find((x) => x.id === m)).filter((x) => !!x);
+}
+
+export function StandingsTable({
+  list,
+  mine,
+  showComp,
+  title,
+  s,
+}: {
+  list: Standing[];
+  mine?: string | null;
+  showComp: boolean;
+  title?: string;
+  /** Untuk menampilkan avatar pemain. */
+  s?: Session;
+}) {
   const hasBonus = list.some((x) => x.bonus > 0);
   return (
     <div className="card card-tight">
@@ -32,10 +54,19 @@ export function StandingsTable({ list, mine, showComp, title }: { list: Standing
             <tr key={x.id} className={`${i === 0 && x.played > 0 ? 'top1' : ''}${x.id === mine ? ' mine' : ''}`}>
               <td className="rank">{i < 3 && x.played > 0 ? <Medal rank={(i + 1) as 1 | 2 | 3} /> : i + 1}</td>
               <td>
-                <span className="truncate" style={{ display: 'inline-block', maxWidth: 130, verticalAlign: 'bottom' }}>
-                  {x.name}
+                <span className="rank-name">
+                  {membersOf(s, x.id).length > 0 && (
+                    <span className="av-stack">
+                      {membersOf(s, x.id).map((p) => (
+                        <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                      ))}
+                    </span>
+                  )}
+                  <span className="truncate" style={{ maxWidth: 130 }}>
+                    {x.name}
+                  </span>
+                  {x.guest && <span className="chip tiny">Tamu</span>}
                 </span>
-                {x.guest && <span className="chip tiny" style={{ marginLeft: 4 }}>Tamu</span>}
               </td>
               <td>{x.played}</td>
               <td className="tiny">
@@ -217,8 +248,8 @@ export function RankTab({ ctx }: { ctx: Ctx }) {
           );
         })}
       {info.bracket && <Bracket s={s} />}
-      {info.fixedPairs && s.teamSize === 2 && <StandingsTable title="Peringkat tim" list={teamStandings(s)} showComp={false} />}
-      <StandingsTable title={info.fixedPairs ? 'Peringkat individu' : undefined} list={players} mine={playerId} showComp={s.settings.compensation} />
+      {info.fixedPairs && s.teamSize === 2 && <StandingsTable s={s} title="Peringkat tim" list={teamStandings(s)} showComp={false} />}
+      <StandingsTable s={s} title={info.fixedPairs ? 'Peringkat individu' : undefined} list={players} mine={playerId} showComp={s.settings.compensation} />
       <p className="tiny mute">
         Urutan: {s.settings.sortBy === 'wins' ? 'menang' : 'total poin'} → menang → selisih poin → poin dicetak.
         {s.settings.compensation && ' +M = kompensasi untuk pemain yang main lebih sedikit.'}

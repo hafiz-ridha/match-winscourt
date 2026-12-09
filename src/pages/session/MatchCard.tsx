@@ -35,7 +35,7 @@ export function MatchCard({ ctx, m, compact, roundN, blockedBy = [] }: { ctx: Ct
           {roundN !== undefined && <span className="chip tiny">Ronde {roundN}</span>}
           {m.stage && <span className="chip tiny">{m.stage}</span>}
         </span>
-        <span className={`chip tiny ${m.status === 'live' ? 'chip-danger' : m.status === 'done' ? '' : 'chip-outline'}`}>
+        <span className={`chip tiny ${m.status === 'live' ? 'chip-danger' : m.status === 'done' ? '' : 'chip-status'}`}>
           {m.status === 'live' && <span className="dot dot-live" />}
           {m.status === 'live' ? 'Berjalan' : m.status === 'done' ? 'Selesai' : blockedBy.length ? 'Menunggu' : 'Siap mulai'}
         </span>

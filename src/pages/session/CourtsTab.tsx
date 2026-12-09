@@ -378,6 +378,17 @@ function UpcomingRound({
 }
 
 function History({ s, rounds }: { s: Session; rounds: Session['rounds'] }) {
+  const team = (ids: string[], win: boolean, right?: boolean) => (
+    <span className={`hist-team${right ? ' right' : ''}${win ? ' win' : ''}`}>
+      <span className="av-stack">
+        {ids.map((id) => {
+          const p = s.players.find((x) => x.id === id);
+          return <Avatar key={id} name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} />;
+        })}
+      </span>
+      <span className="truncate">{teamNames(s, ids)}</span>
+    </span>
+  );
   return (
     <details className="adv card card-tight">
       <summary>
@@ -390,17 +401,16 @@ function History({ s, rounds }: { s: Session; rounds: Session['rounds'] }) {
             {r.matches.map((m) => {
               const sc = matchScore(s, m);
               return (
-                <div key={m.id} className="line">
+                <div key={m.id} className="hist-line">
                   <span className="court">{shortCourt(s, m.court)}</span>
-                  <span className="grow">
-                    <span style={sc.winner === 'a' ? { fontWeight: 700 } : undefined}>{teamNames(s, m.a)}</span>
-                    <span className="mute"> vs </span>
-                    <span style={sc.winner === 'b' ? { fontWeight: 700 } : undefined}>{teamNames(s, m.b)}</span>
-                  </span>
-                  <b className="num">
-                    {sc.a}-{sc.b}
-                  </b>
-                  {m.paused && <span className="chip chip-warn tiny">paused</span>}
+                  <div className="hist-teams">
+                    {team(m.a, sc.winner === 'a')}
+                    <b className="num hist-score">
+                      {sc.a}–{sc.b}
+                      {m.paused && <span className="chip chip-warn tiny">paused</span>}
+                    </b>
+                    {team(m.b, sc.winner === 'b', true)}
+                  </div>
                 </div>
               );
             })}
