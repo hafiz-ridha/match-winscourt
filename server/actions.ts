@@ -300,6 +300,28 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       round.locked = true;
       break;
     }
+    case 'playRoundNow': {
+      // Host memilih ronde mana yang dimainkan berikutnya (mis. ronde terakhir atau tengah).
+      // Ronde dipindah tepat setelah ronde yang sudah selesai / sedang berjalan, lalu nomor ronde disusun ulang.
+      hostOnly();
+      running();
+      const info = formatInfo(s.format);
+      if (info.bracket) fail('Urutan babak turnamen tidak bisa diubah');
+      const r = s.rounds.find((x) => x.n === a.n) ?? fail('Ronde tidak ditemukan', 404);
+      const started = (x: Match) => x.status !== 'scheduled' || x.events.length > 0 || !!x.final;
+      if (r.matches.some(started)) fail('Ronde ini sudah berjalan');
+      const rest = s.rounds.filter((x) => x !== r);
+      let at = 0;
+      rest.forEach((x, i) => {
+        if (roundDone(x) || x.matches.some(started)) at = i + 1;
+      });
+      rest.splice(at, 0, r);
+      rest.forEach((x, i) => (x.n = i + 1));
+      s.rounds = rest;
+      // Dikunci agar tidak tersusun ulang otomatis (mis. saat pemain berubah) dan urutannya tetap.
+      r.locked = true;
+      break;
+    }
     case 'lockRound': {
       hostOnly();
       const r = s.rounds.find((x) => x.n === a.n) ?? fail('Ronde tidak ditemukan', 404);

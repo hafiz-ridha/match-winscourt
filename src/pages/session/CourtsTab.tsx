@@ -249,7 +249,19 @@ function Live({ ctx }: { ctx: Ctx }) {
             <h2>{upcoming.length} ronde ke depan</h2>
           </div>
           {upcoming.map((r, i) => (
-            <UpcomingRound key={r.n} s={s} r={r} index={i} playerId={playerId} />
+            <UpcomingRound
+              key={r.n}
+              s={s}
+              r={r}
+              index={i}
+              playerId={playerId}
+              busy={busy}
+              onPlayNow={
+                isHost && !info.bracket && !info.dynamic && r.matches.length === (s.rounds.find((x) => x.n === r.n)?.matches.length ?? 0)
+                  ? () => run(() => ctx.act({ type: 'playRoundNow', n: r.n }), `Ronde ${r.n} dimainkan sekarang`)
+                  : undefined
+              }
+            />
           ))}
         </section>
       ) : (
@@ -269,7 +281,22 @@ function Live({ ctx }: { ctx: Ctx }) {
 }
 
 /** Kartu ronde mendatang: tiap lapangan jadi kartu mini dengan avatar, ronde terdekat ditonjolkan. */
-function UpcomingRound({ s, r, index, playerId }: { s: Session; r: Session['rounds'][number]; index: number; playerId: string | null }) {
+function UpcomingRound({
+  s,
+  r,
+  index,
+  playerId,
+  onPlayNow,
+  busy,
+}: {
+  s: Session;
+  r: Session['rounds'][number];
+  index: number;
+  playerId: string | null;
+  /** Host: mainkan ronde ini sekarang (lompat ke depan antrean). */
+  onPlayNow?: () => void;
+  busy?: boolean;
+}) {
   const mine = !!playerId && r.matches.some((m) => isMine(m, playerId));
   const restingMe = !!playerId && r.resting.includes(playerId);
   const team = (ids: string[], right?: boolean) => (
@@ -325,6 +352,11 @@ function UpcomingRound({ s, r, index, playerId }: { s: Session; r: Session['roun
             ))}
           </div>
         </div>
+      )}
+      {onPlayNow && (
+        <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={onPlayNow} title="Lapangan yang belum mulai langsung memainkan ronde ini">
+          <Shuffle size={14} /> Mainkan sekarang
+        </button>
       )}
     </div>
   );

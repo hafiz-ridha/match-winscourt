@@ -3749,3 +3749,8 @@ input[type='range'] {
   pointer-events: none;
   z-index: 9999;
 }
+.board-actions button.finish {
+  background: var(--lime);
+  border-color: transparent;
+  color: var(--on-lime);
+}

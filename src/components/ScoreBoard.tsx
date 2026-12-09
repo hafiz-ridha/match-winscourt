@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { rulesLabel } from '../../shared/formats.ts';
 import { autoServer, computeScore } from '../../shared/scoring.ts';
 import type { Match, ScoreRules, Side, Sport } from '../../shared/types.ts';
-import { Ball, Reset, Shuttle, Swap, Undo } from './Icons.tsx';
+import { Ball, Check, Reset, Shuttle, Swap, Undo } from './Icons.tsx';
 import { Sheet, Stepper } from './ui.tsx';
 import { VoiceControl, voiceSupported } from './VoiceControl.tsx';
 
@@ -184,7 +184,7 @@ export function ScoreBoard(p: Props) {
       )}
 
       {!p.readOnly && (
-        <div className="board-actions">
+        <div className="board-actions" style={p.onFinishEarly || st.done ? { gridTemplateColumns: 'repeat(4, 1fr)' } : undefined}>
           <button onClick={p.onSwap}>
             <Swap size={20} />
             <span>Tukar sisi</span>
@@ -197,19 +197,24 @@ export function ScoreBoard(p: Props) {
             <Reset size={20} />
             <span>Ulang 0</span>
           </button>
+          {(p.onFinishEarly || st.done) && (
+            <button
+              className="finish"
+              disabled={!started}
+              title={st.done ? 'Simpan skor akhir' : 'Selesai sekarang walau skor belum tuntas (bisa dilanjutkan lagi)'}
+              onClick={() => (st.done ? p.onFinish() : setConfirmEarly(true))}
+            >
+              <Check size={20} />
+              <span>Finish</span>
+            </button>
+          )}
         </div>
       )}
-
-      {!p.readOnly && p.onFinishEarly && started && !st.done && (
-        <button className="btn btn-ghost btn-block" onClick={() => setConfirmEarly(true)}>
-          Selesai dulu (skor belum tuntas)
-        </button>
-      )}
       {p.onFinishEarly && (
-        <Sheet open={confirmEarly} onClose={() => setConfirmEarly(false)} title="Selesaikan match sekarang?">
+        <Sheet open={confirmEarly} onClose={() => setConfirmEarly(false)} title="Finish sekarang?">
           <p className="small mute">
-            Skor sementara <b className="num">{st.a}–{st.b}</b> disimpan dan dihitung di klasemen. Lapangan lanjut ke match berikutnya. Match ini bisa{' '}
-            <b>dilanjutkan lagi</b> nanti dari kartu match (tombol Lanjutkan), skornya tidak hilang.
+            Skor belum mencapai batas. Skor sementara <b className="num">{st.a}–{st.b}</b> disimpan dan dihitung di klasemen, lalu lapangan lanjut ke match / ronde berikutnya.
+            Match ini bisa <b>dilanjutkan lagi</b> nanti dari bagian "Match dijeda" di tab Lapangan (tombol Lanjutkan), skornya tidak hilang.
           </p>
           <button
             className="btn btn-primary btn-block"
@@ -218,7 +223,7 @@ export function ScoreBoard(p: Props) {
               p.onFinishEarly?.();
             }}
           >
-            Ya, selesai dulu
+            Ya, finish & ganti match
           </button>
           <button className="btn btn-ghost btn-block" onClick={() => setConfirmEarly(false)}>
             Tidak jadi
