@@ -5,7 +5,7 @@ import { courtLabels, formatInfo, MANUAL_RETENTION_DAYS } from '../../shared/for
 import { scheduleText } from '../../shared/schedule.ts';
 import type { Booking, Sport } from '../../shared/types.ts';
 import { fmtDate, fmtTime, normalizePhone } from '../../shared/util.ts';
-import { api, auth, type Me } from '../api.ts';
+import { api, ApiError, auth, type Me } from '../api.ts';
 import { CourtArt } from '../components/CourtArt.tsx';
 import { Arrow, Ball, Court, Lock, Logout, Plus, Shuttle, Whistle } from '../components/Icons.tsx';
 import { Brand, Loader, Seg, SportChip, useRun, useToast } from '../components/ui.tsx';
@@ -14,21 +14,42 @@ export function Home() {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(!!auth.token);
   const [loggedIn, setLoggedIn] = useState(!!auth.token);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!loggedIn) return;
     setLoading(true);
+    setLoadError('');
     api
       .me()
       .then(setMe)
-      .catch(() => {
-        auth.clear();
-        setLoggedIn(false);
+      .catch((e: unknown) => {
+        // Keluar hanya bila login memang tidak berlaku lagi (401). Koneksi putus sesaat, server sedang
+        // di-deploy, atau Wins Court lambat TIDAK boleh membuat host harus login ulang.
+        if (e instanceof ApiError && e.status === 401) {
+          auth.clear();
+          setLoggedIn(false);
+        } else setLoadError((e as Error).message || 'Gagal memuat data');
       })
       .finally(() => setLoading(false));
-  }, [loggedIn]);
+  }, [loggedIn, attempt]);
 
   if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />;
+  if (loadError && !me)
+    return (
+      <div className="app">
+        <div className="card stack center" style={{ marginTop: 40 }}>
+          <p>
+            <b>Belum bisa memuat data.</b>
+          </p>
+          <p className="small mute">{loadError} Kamu tetap masuk sebagai host.</p>
+          <button className="btn btn-primary btn-block" onClick={() => setAttempt((n) => n + 1)}>
+            Coba lagi
+          </button>
+        </div>
+      </div>
+    );
   if (loading || !me) return <Loader text="Memuat booking kamu…" />;
   return (
     <HostHome

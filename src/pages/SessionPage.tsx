@@ -20,11 +20,21 @@ type Tab = 'courts' | 'players' | 'rank' | 'settings' | 'rules';
 
 export function SessionPage() {
   const { slug = '' } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const key = params.get('key');
   if (key) auth.setRefKey(slug, key);
   const live = useLiveSession(slug);
-  const [tab, setTab] = useState<Tab>(() => (params.get('tab') as Tab) || 'courts');
+  // Tab disimpan di URL: tombol back (HP maupun panah Kembali) dari tab lain kembali ke Lapangan (ronde).
+  const tab: Tab = (params.get('tab') as Tab) || 'courts';
+  const setTab = (t: Tab) => {
+    if (t === tab) return;
+    const next = new URLSearchParams(params);
+    next.delete('key');
+    if (t === 'courts') next.delete('tab');
+    else next.set('tab', t);
+    // Dari Lapangan ke tab lain = entri riwayat baru; antar tab lain diganti, jadi satu kali back selalu ke Lapangan.
+    setParams(next, { replace: tab !== 'courts' });
+  };
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -74,10 +84,16 @@ export function SessionPage() {
 
       <header className="stack c1 r12" style={{ gap: 10 }}>
         <div className="row">
-          {isHost && (
-            <Link to="/" className="icon-btn" aria-label="Kembali">
+          {tab !== 'courts' ? (
+            <button type="button" className="icon-btn" aria-label="Kembali ke ronde" onClick={() => setTab('courts')}>
               <Back size={18} />
-            </Link>
+            </button>
+          ) : (
+            isHost && (
+              <Link to="/" className="icon-btn" aria-label="Kembali ke beranda">
+                <Back size={18} />
+              </Link>
+            )
           )}
           <span className={`chip ${s.status === 'running' ? 'chip-danger' : s.status === 'finished' ? '' : 'chip-outline'}`}>
             {s.status === 'running' && <span className="dot dot-live" />}

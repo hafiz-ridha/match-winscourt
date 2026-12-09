@@ -5,7 +5,13 @@ import type { Match, Session, Standing } from './types.ts';
 export const requiresWinner = (s: Session) => !!formatInfo(s.format).bracket;
 
 export function matchScore(s: Session, m: Match) {
-  return computeScore(m, s.rules, { requireWinner: requiresWinner(s) });
+  const sc = computeScore(m, s.rules, { requireWinner: requiresWinner(s) });
+  // Match dijeda (selesai lebih awal): skor sementara dianggap hasil akhir sampai dilanjutkan lagi.
+  if (m.paused && m.status === 'done' && !sc.done) {
+    const d = sc.a - sc.b || sc.statA - sc.statB;
+    return { ...sc, done: true, winner: (d > 0 ? 'a' : d < 0 ? 'b' : 'draw') as typeof sc.winner, matchPoint: null };
+  }
+  return sc;
 }
 
 export function doneMatches(s: Session): Match[] {

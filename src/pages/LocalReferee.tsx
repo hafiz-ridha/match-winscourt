@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { defaultRules } from '../../shared/formats.ts';
 import type { Match, ScoreKind, ScoreRules, Side, Sport } from '../../shared/types.ts';
 import { Back, Ball, Chevron, Shuttle } from '../components/Icons.tsx';
 import { ScoreBoard } from '../components/ScoreBoard.tsx';
+import { fireworks } from '../components/Fireworks.tsx';
 import { Brand, Seg, Switch, useToast } from '../components/ui.tsx';
 
 const KEY = 'mwc.local';
@@ -51,6 +52,7 @@ function useWakeLock(on: boolean) {
 export function LocalReferee() {
   const [params] = useSearchParams();
   const toast = useToast();
+  const nav = useNavigate();
   const [st, setSt] = useState<LocalState>(() => {
     const sport = (params.get('sport') as Sport) || 'badminton';
     const fromLink = params.get('a') || params.get('b');
@@ -105,9 +107,19 @@ export function LocalReferee() {
         </button>
       </div>
       <div className="row">
-        <Link to="/" className="icon-btn" aria-label="Kembali">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Kembali"
+          onClick={() => {
+            // Dibuka dari kartu match sesi: kembali ke ronde sesi itu, bukan ke beranda/login.
+            const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+            if (idx > 0) nav(-1);
+            else nav('/');
+          }}
+        >
           <Back size={18} />
-        </Link>
+        </button>
         <div className="grow">
           <h1 style={{ fontSize: 24 }}>Papan skor</h1>
           <p className="tiny mute">Tanpa login & internet · tidak mengubah skor resmi sesi</p>
@@ -204,6 +216,7 @@ export function LocalReferee() {
         onReset={() => upd(() => fresh())}
         onTarget={(target) => upd((x) => ({ ...x, target }))}
         onFinish={() => {
+          fireworks();
           toast('Match selesai. Skor lokal tidak tersimpan ke sesi.');
           upd(() => fresh());
         }}

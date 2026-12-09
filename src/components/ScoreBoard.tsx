@@ -26,6 +26,8 @@ interface Props extends BoardHandlers {
   readOnly?: boolean;
   requireWinner?: boolean;
   finishLabel?: string;
+  /** Selesai lebih awal walau skor belum tuntas (bisa dilanjutkan lagi). Tanpa prop ini tombolnya tidak tampil. */
+  onFinishEarly?: () => void;
 }
 
 /**
@@ -38,6 +40,7 @@ export function ScoreBoard(p: Props) {
   const order: Side[] = p.match.swapped ? ['b', 'a'] : ['a', 'b'];
   const [fly, setFly] = useState<{ side: Side; n: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmEarly, setConfirmEarly] = useState(false);
   const flyN = useRef(0);
   const started = p.match.events.length > 0;
 
@@ -195,6 +198,32 @@ export function ScoreBoard(p: Props) {
             <span>Ulang 0</span>
           </button>
         </div>
+      )}
+
+      {!p.readOnly && p.onFinishEarly && started && !st.done && (
+        <button className="btn btn-ghost btn-block" onClick={() => setConfirmEarly(true)}>
+          Selesai dulu (skor belum tuntas)
+        </button>
+      )}
+      {p.onFinishEarly && (
+        <Sheet open={confirmEarly} onClose={() => setConfirmEarly(false)} title="Selesaikan match sekarang?">
+          <p className="small mute">
+            Skor sementara <b className="num">{st.a}–{st.b}</b> disimpan dan dihitung di klasemen. Lapangan lanjut ke match berikutnya. Match ini bisa{' '}
+            <b>dilanjutkan lagi</b> nanti dari kartu match (tombol Lanjutkan), skornya tidak hilang.
+          </p>
+          <button
+            className="btn btn-primary btn-block"
+            onClick={() => {
+              setConfirmEarly(false);
+              p.onFinishEarly?.();
+            }}
+          >
+            Ya, selesai dulu
+          </button>
+          <button className="btn btn-ghost btn-block" onClick={() => setConfirmEarly(false)}>
+            Tidak jadi
+          </button>
+        </Sheet>
       )}
 
       <Sheet open={confirmReset} onClose={() => setConfirmReset(false)} title="Ulang skor ke 0–0?">

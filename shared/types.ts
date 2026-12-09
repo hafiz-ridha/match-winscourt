@@ -83,6 +83,8 @@ export interface Match {
   endedAt?: number;
   /** Pemain yang ditunjuk host jadi wasit match ini: boleh mencatat skor (termasuk wasit suara). */
   referee?: string;
+  /** Diselesaikan lebih awal (skor belum tuntas): dihitung dengan skor sementara, bisa dilanjutkan lagi. */
+  paused?: boolean;
 }
 
 export interface Round {

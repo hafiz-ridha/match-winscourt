@@ -42,6 +42,15 @@ export const auth = {
   setPref: (k: string, v: string) => store.set(`mwc.pref.${k}`, v),
 };
 
+/** Galat dari server, membawa kode status HTTP (0 = tidak ada koneksi). */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function req<T>(path: string, opts: { method?: string; body?: unknown; slug?: string } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
@@ -61,18 +70,19 @@ async function req<T>(path: string, opts: { method?: string; body?: unknown; slu
   } catch {
     // Koneksi putus sesaat (mis. Safari memakai koneksi keep-alive yang sudah ditutup):
     // permintaan baca aman diulang sekali. Aksi (POST) tidak diulang agar tidak tercatat dua kali.
-    if (method !== 'GET') throw new Error('Tidak ada koneksi. Coba lagi.');
+    if (method !== 'GET') throw new ApiError('Tidak ada koneksi. Coba lagi.', 0);
     try {
       await new Promise((r) => setTimeout(r, 400));
       res = await send();
     } catch {
-      throw new Error('Tidak ada koneksi. Coba lagi.');
+      throw new ApiError('Tidak ada koneksi. Coba lagi.', 0);
     }
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401) auth.clear();
-    throw new Error((data as { error?: string }).error ?? `Gagal (${res.status})`);
+    // Token host tidak berlaku lagi. (Salah PIN di halaman login juga 401, jangan menghapus login yang ada.)
+    if (res.status === 401 && !path.startsWith('/auth')) auth.clear();
+    throw new ApiError((data as { error?: string }).error ?? `Gagal (${res.status})`, res.status);
   }
   return data as T;
 }

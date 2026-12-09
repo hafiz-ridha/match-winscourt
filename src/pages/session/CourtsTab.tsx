@@ -9,9 +9,9 @@ import { fmtTime } from '../../../shared/util.ts';
 import { useNow } from '../../api.ts';
 import { CourtArt } from '../../components/CourtArt.tsx';
 import { Chevron, Lock, Plus, Shuffle, Whistle } from '../../components/Icons.tsx';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Avatar, Sheet, useRun } from '../../components/ui.tsx';
-import { courtName, isMine, nameOf, shortCourt, teamNames, type Ctx } from './helpers.ts';
+import { canScoreMatch, courtName, isMine, nameOf, shortCourt, teamNames, type Ctx } from './helpers.ts';
 import { MatchCard } from './MatchCard.tsx';
 import { JoinCta, ShareCard } from './PlayersTab.tsx';
 import { Summary } from './Summary.tsx';
@@ -91,6 +91,8 @@ function Live({ ctx }: { ctx: Ctx }) {
   const me = playerId ? nextAppearance(s, playerId) : null;
   const meP = s.players.find((p) => p.id === playerId);
   const duties = refereeDuties(s, playerId);
+  const nav = useNavigate();
+  const paused = s.rounds.flatMap((r) => r.matches.filter((m) => m.paused && m.status === 'done').map((m) => ({ m, n: r.n })));
 
   return (
     <div className="lay2 tall3 main-side">
@@ -168,7 +170,48 @@ function Live({ ctx }: { ctx: Ctx }) {
             </div>
           )}
         </section>
-      ) : (
+      ) : null}
+
+      {paused.length > 0 && (
+        <section className="card stack c1" style={{ gap: 8 }}>
+          <div className="row-between">
+            <h3>Match dijeda · {paused.length}</h3>
+            <span className="tiny mute">skor sementara</span>
+          </div>
+          <p className="tiny mute">Diselesaikan sebelum skor tuntas. Skor sementara sudah dihitung di klasemen; lanjutkan kapan saja saat lapangan kosong.</p>
+          {paused.map(({ m, n }) => {
+            const sc = matchScore(s, m);
+            return (
+              <div key={m.id} className="row" style={{ gap: 8 }}>
+                <span className="chip tiny">{shortCourt(s, m.court)}</span>
+                <span className="grow small">
+                  {teamNames(s, m.a)} <span className="mute">vs</span> {teamNames(s, m.b)}
+                  <span className="tiny mute"> · Ronde {n}</span>
+                </span>
+                <b className="num small">
+                  {sc.a}-{sc.b}
+                </b>
+                {canScoreMatch(ctx, m) && (
+                  <button
+                    className="btn btn-primary btn-xs"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await ctx.act({ type: 'resumeMatch', matchId: m.id });
+                        nav(`/s/${s.slug}/wasit?m=${m.id}`);
+                      }, 'Match dilanjutkan')
+                    }
+                  >
+                    Lanjutkan
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {!cur && (
         <div className="card card-surface stack center c1">
           <p className="mute small">
             {info.manual
@@ -310,6 +353,7 @@ function History({ s, rounds }: { s: Session; rounds: Session['rounds'] }) {
                   <b className="num">
                     {sc.a}-{sc.b}
                   </b>
+                  {m.paused && <span className="chip chip-warn tiny">dijeda</span>}
                 </div>
               );
             })}

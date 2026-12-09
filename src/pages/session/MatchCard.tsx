@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { matchScore, requiresWinner } from '../../../shared/standings.ts';
 import type { Match, Session } from '../../../shared/types.ts';
 import { MatchCourt } from '../../components/MatchCourt.tsx';
+import { fireworks } from '../../components/Fireworks.tsx';
 import { Court, Edit, Tv, Whistle } from '../../components/Icons.tsx';
 import { CastSheet } from './SettingsTab.tsx';
 import { Sheet, useRun } from '../../components/ui.tsx';
@@ -171,6 +172,7 @@ function QuickScore({ ctx, m, open, onClose }: { ctx: Ctx; m: Match; open: boole
         await ctx.act({ type: 'final', matchId: m.id, a: 0, b: 0, sets: list });
       } else await ctx.act({ type: 'final', matchId: m.id, a: Number(a) || 0, b: Number(b) || 0 });
       onClose();
+      fireworks();
     }, 'Skor tersimpan');
   return (
     <Sheet open={open} onClose={onClose} title="Skor cepat">

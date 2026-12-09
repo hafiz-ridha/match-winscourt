@@ -26,10 +26,16 @@ export function SettingsTab({ ctx }: { ctx: Ctx }) {
   const [teamSize, setTeamSize] = useState<1 | 2>(s.teamSize);
   const [confirm, setConfirm] = useState<'finish' | 'delete' | null>(null);
 
+  // Ikuti perubahan dari server HANYA bila nilainya benar-benar berubah. Sesi live mengirim objek baru
+  // setiap ada poin/aksi; tanpa pembanding ini isian aturan skor yang belum disimpan ikut ter-reset.
+  const rulesKey = JSON.stringify(s.rules);
+  const settingsKey = JSON.stringify(s.settings);
   useEffect(() => {
-    setRules(s.rules);
-    setSettings(s.settings);
-  }, [s.rules, s.settings]);
+    setRules(JSON.parse(rulesKey) as ScoreRules);
+  }, [rulesKey]);
+  useEffect(() => {
+    setSettings(JSON.parse(settingsKey) as SessionSettings);
+  }, [settingsKey]);
 
   const draft = s.status === 'draft';
   const dirty =

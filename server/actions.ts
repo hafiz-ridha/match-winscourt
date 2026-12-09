@@ -465,9 +465,18 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       const m = findMatch(s, a.matchId);
       if (m.status === 'done') break;
       const sc = matchScore(s, m);
-      if (!sc.done && !(a.force && role.host)) fail('Skor belum memenuhi aturan menang');
-      if (formatInfo(s.format).bracket && (sc.winner === 'draw' || !sc.winner)) fail('Format gugur harus ada pemenang');
-      if (!sc.done) m.final = { a: sc.statA, b: sc.statB };
+      if (!sc.done && a.early) {
+        // Selesai lebih awal: skor sementara disimpan (riwayat poin tetap), bisa dilanjutkan lagi.
+        if (!m.events.length) fail('Belum ada skor');
+        const d = sc.a - sc.b || sc.statA - sc.statB;
+        if (formatInfo(s.format).bracket && !d) fail('Format gugur harus ada pemenang. Lanjutkan sampai ada yang unggul.');
+        m.paused = true;
+      } else {
+        if (!sc.done && !(a.force && role.host)) fail('Skor belum memenuhi aturan menang');
+        if (formatInfo(s.format).bracket && (sc.winner === 'draw' || !sc.winner)) fail('Format gugur harus ada pemenang');
+        if (!sc.done) m.final = { a: sc.statA, b: sc.statB };
+        m.paused = undefined;
+      }
       m.status = 'done';
       m.endedAt = Date.now();
       ensureRounds(s);
@@ -492,6 +501,25 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       m.referee = p.id;
       break;
     }
+    case 'resumeMatch': {
+      // Lanjutkan match yang dijeda (diselesaikan sebelum skor tuntas).
+      scorer();
+      running();
+      const m = findMatch(s, a.matchId);
+      if (!m.paused || m.status !== 'done') fail('Match ini tidak sedang dijeda');
+      const round = s.rounds.find((r) => r.matches.includes(m))!;
+      if (formatInfo(s.format).dynamic && s.rounds.some((r) => r.n > round.n && r.matches.some((x) => x.status !== 'scheduled' || x.events.length)))
+        fail('Ronde setelahnya sudah berjalan');
+      const busyCourt = s.rounds.flatMap((r) => r.matches).find((x) => x !== m && x.court === m.court && x.status !== 'done' && (x.status === 'live' || x.events.length));
+      if (busyCourt) fail('Lapangan ini masih dipakai match lain. Selesaikan dulu, lalu lanjutkan.');
+      const busy = s.rounds.flatMap((r) => r.matches).filter((x) => x !== m && x.status !== 'done' && (x.status === 'live' || x.events.length)).flatMap((x) => [...x.a, ...x.b]);
+      const clash = [...m.a, ...m.b].filter((id) => busy.includes(id));
+      if (clash.length) fail(`${clash.map((id) => findPlayer(s, id).name).join(', ')} sedang main di lapangan lain`);
+      m.paused = undefined;
+      m.status = 'live';
+      m.endedAt = undefined;
+      break;
+    }
     case 'reopenMatch': {
       hostOnly();
       running();
@@ -501,6 +529,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       if (later.length && formatInfo(s.format).dynamic) fail('Ronde setelahnya sudah berjalan');
       m.status = m.events.length ? 'live' : 'scheduled';
       m.final = undefined;
+      m.paused = undefined;
       break;
     }
     default:

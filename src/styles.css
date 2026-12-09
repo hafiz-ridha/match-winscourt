@@ -3739,3 +3739,13 @@ input[type='range'] {
   margin-left: -14%;
   transform: translateY(12%);
 }
+
+/* Kembang api saat match selesai (kanvas sementara dari components/Fireworks.tsx). */
+.fireworks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+}

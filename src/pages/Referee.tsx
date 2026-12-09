@@ -6,11 +6,12 @@ import type { Match, Session, Side } from '../../shared/types.ts';
 import { api, auth, useHideCourt, useLiveSession } from '../api.ts';
 import { Back, Whistle } from '../components/Icons.tsx';
 import { ScoreBoard } from '../components/ScoreBoard.tsx';
+import { fireworks } from '../components/Fireworks.tsx';
 import { MatchCourt } from '../components/MatchCourt.tsx';
 import { Brand, CourtToggle, Loader, useToast } from '../components/ui.tsx';
 import { courtName, teamNames } from './session/helpers.ts';
 
-type Act = { type: string; matchId: string; side?: Side; target?: number };
+type Act = { type: string; matchId: string; side?: Side; target?: number; early?: boolean };
 
 /** Terapkan aksi yang belum terkirim di atas data server (tampilan instan & offline). */
 function applyPending(m: Match, pending: Act[]): Match {
@@ -115,6 +116,13 @@ export function Referee() {
     return () => clearInterval(t);
   }, [flush]);
 
+  // Kembali ke halaman sesi, tab Lapangan (ronde). Pakai riwayat bila datang dari sana agar tidak menumpuk halaman.
+  const backToRounds = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) nav(-1);
+    else nav(`/s/${slug}`, { replace: true });
+  };
+
   const s = live.session;
   const base = useMemo(() => (s ? pickMatch(s, params.get('m'), court) : undefined), [s, params, court]);
   useEffect(() => {
@@ -161,8 +169,16 @@ export function Referee() {
         onSwap={() => push({ type: 'swap', matchId: m.id })}
         onReset={() => push({ type: 'reset', matchId: m.id })}
         onTarget={(target) => push({ type: 'target', matchId: m.id, target })}
+        onFinishEarly={() => {
+          push({ type: 'finishMatch', matchId: m.id, early: true });
+          toast('Match dijeda. Bisa dilanjutkan lagi dari kartu match.');
+          const next = new URLSearchParams(params);
+          next.delete('m');
+          setParams(next, { replace: true });
+        }}
         onFinish={() => {
           push({ type: 'finishMatch', matchId: m.id });
+          fireworks();
           toast('Skor disimpan');
           const next = new URLSearchParams(params);
           next.delete('m');
@@ -200,9 +216,9 @@ export function Referee() {
         {!offline && pending.length > 0 && <span className="chip tiny">Mengirim {pending.length}…</span>}
       </div>
       <div className="row">
-        <Link to={`/s/${slug}`} className="icon-btn" aria-label="Kembali ke sesi">
+        <button type="button" className="icon-btn" aria-label="Kembali ke ronde" onClick={backToRounds}>
           <Back size={18} />
-        </Link>
+        </button>
         <div className="grow">
           <div className="tiny mute">{s.name}</div>
           <h2>Papan skor</h2>
