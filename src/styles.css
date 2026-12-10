@@ -3970,3 +3970,44 @@ input[type='range'] {
   height: 30px;
   border-radius: 10px;
 }
+.final-win-faces.none .final-trophy {
+  position: static;
+  width: 52px;
+  height: 52px;
+  border-radius: 18px;
+  box-shadow: none;
+}
+/* Papan wasit: avatar kecil di samping nama pemain */
+.side .names.with-av {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.name-av {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.name-av .avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 90;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 18px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-weight: 800;
+  font-size: 14px;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}

@@ -4,13 +4,14 @@ import { busyPlayers, courtNow } from '../../shared/engine.ts';
 import { requiresWinner } from '../../shared/standings.ts';
 import type { Match, Player, Session, Side } from '../../shared/types.ts';
 import { api, auth, useHideCourt, useLiveSession } from '../api.ts';
-import { Back, Trophy, Whistle } from '../components/Icons.tsx';
+import { Back, Whistle } from '../components/Icons.tsx';
 import { computeScore, scoreSummary } from '../../shared/scoring.ts';
 import { createPortal } from 'react-dom';
+import { FinalScore, type FinalInfo } from '../components/FinalScore.tsx';
 import { ScoreBoard } from '../components/ScoreBoard.tsx';
 import { fireworks } from '../components/Fireworks.tsx';
 import { MatchCourt } from '../components/MatchCourt.tsx';
-import { Avatar, Brand, CourtToggle, Loader, useToast } from '../components/ui.tsx';
+import { Brand, CourtToggle, Loader, useToast } from '../components/ui.tsx';
 import { courtName, teamNames } from './session/helpers.ts';
 
 type Act = { type: string; matchId: string; side?: Side; target?: number; early?: boolean };
@@ -180,6 +181,8 @@ export function Referee() {
         match={m}
         namesA={teamNames(s, m.a)}
         namesB={teamNames(s, m.b)}
+        playersA={m.a.map((id) => s.players.find((p) => p.id === id)).filter((p): p is Player => !!p)}
+        playersB={m.b.map((id) => s.players.find((p) => p.id === id)).filter((p): p is Player => !!p)}
         readOnly={!canScore || m.status === 'done' || (busy.length > 0 && m.events.length === 0)}
         requireWinner={requiresWinner(s)}
         onPoint={(side) => push({ type: 'point', matchId: m.id, side })}
@@ -394,89 +397,3 @@ function useFocusMode() {
   return { on, enter, exit };
 }
 
-interface FinalInfo {
-  court: string;
-  round?: number;
-  namesA: string;
-  namesB: string;
-  playersA: Player[];
-  playersB: Player[];
-  a: number;
-  b: number;
-  /** Rincian set/game (padel/tenis), mis. "6–4, 6–3". */
-  detail: string;
-  winner: Side | null;
-  sent: boolean;
-}
-
-/** Popup skor akhir (di atas kembang api). Setelah skor tersimpan, otomatis kembali ke ronde dalam beberapa detik. */
-function FinalScore({ f, onClose }: { f: FinalInfo; onClose: () => void }) {
-  const [left, setLeft] = useState(6);
-  useEffect(() => {
-    if (!f.sent) return;
-    if (left <= 0) {
-      onClose();
-      return;
-    }
-    const t = setTimeout(() => setLeft((x) => x - 1), 1000);
-    return () => clearTimeout(t);
-  }, [f.sent, left]); // eslint-disable-line react-hooks/exhaustive-deps
-  const faces = (ps: Player[]) => (
-    <span className="av-stack">
-      {ps.map((p) => (
-        <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
-      ))}
-    </span>
-  );
-  const winners = f.winner === 'a' ? f.playersA : f.winner === 'b' ? f.playersB : [];
-  const winNames = f.winner === 'a' ? f.namesA : f.winner === 'b' ? f.namesB : '';
-  const team = (names: string, ps: Player[], score: number, side: Side) => (
-    <div className={`final-team${f.winner === side ? ' win' : ''}`}>
-      {faces(ps)}
-      <div className="final-names">{names}</div>
-      <div className="final-num num">{score}</div>
-    </div>
-  );
-  return createPortal(
-    <div className="final-scrim" role="dialog" aria-modal aria-label="Skor akhir">
-      <div className="final-card rise">
-        {winners.length > 0 ? (
-          <div className="final-winner">
-            <span className="final-win-faces">
-              {winners.map((p) => (
-                <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
-              ))}
-              <span className="final-trophy" aria-hidden>
-                <Trophy size={18} />
-              </span>
-            </span>
-            <div className="eyebrow">Pemenang</div>
-            <h2 className="final-win-name">{winNames}</h2>
-          </div>
-        ) : (
-          <>
-            <span className="final-trophy big" aria-hidden>
-              <Trophy size={26} />
-            </span>
-            <h2 className="final-win-name">Hasil seri</h2>
-          </>
-        )}
-        <div className="eyebrow" style={{ marginTop: 4 }}>Skor akhir</div>
-        <div className="tiny mute">
-          {f.court}
-          {f.round ? ` · Ronde ${f.round}` : ''}
-        </div>
-        <div className="final-row">
-          {team(f.namesA, f.playersA, f.a, 'a')}
-          <span className="final-dash">–</span>
-          {team(f.namesB, f.playersB, f.b, 'b')}
-        </div>
-        {f.detail && <div className="small mute num">{f.detail}</div>}
-        <button className="btn btn-primary btn-block btn-lg" disabled={!f.sent} onClick={onClose}>
-          {f.sent ? `Kembali ke ronde (${left})` : 'Menyimpan skor…'}
-        </button>
-      </div>
-    </div>,
-    document.body,
-  );
-}

@@ -5,6 +5,8 @@ import type { Match, ScoreKind, ScoreRules, Side, Sport } from '../../shared/typ
 import { Back, Ball, Chevron, Shuttle } from '../components/Icons.tsx';
 import { ScoreBoard } from '../components/ScoreBoard.tsx';
 import { fireworks } from '../components/Fireworks.tsx';
+import { FinalScore, type FinalInfo } from '../components/FinalScore.tsx';
+import { computeScore, scoreSummary } from '../../shared/scoring.ts';
 import { Brand, Seg, Switch, useToast } from '../components/ui.tsx';
 
 const KEY = 'mwc.local';
@@ -73,6 +75,7 @@ export function LocalReferee() {
     return { sport, rules, nameA: params.get('a') ?? 'Tim A', nameB: params.get('b') ?? 'Tim B', match: fresh() };
   });
   const [awake, setAwake] = useState(true);
+  const [final, setFinal] = useState<FinalInfo | null>(null);
   const [setupOpen, setSetupOpen] = useState(() => !(params.get('a') || params.get('b')));
   const wakeSupported = useWakeLock(awake);
   const started = st.match.events.length > 0;
@@ -100,6 +103,17 @@ export function LocalReferee() {
 
   return (
     <div className="app stack">
+      {final && (
+        <FinalScore
+          f={final}
+          actionLabel="Match baru"
+          onClose={() => {
+            setFinal(null);
+            toast('Skor lokal tidak tersimpan ke sesi.');
+            upd(() => fresh());
+          }}
+        />
+      )}
       <div className="topbar">
         <Brand sub="Papan skor lokal" />
         <button className="btn btn-ghost btn-sm" onClick={fullscreen}>
@@ -216,9 +230,20 @@ export function LocalReferee() {
         onReset={() => upd(() => fresh())}
         onTarget={(target) => upd((x) => ({ ...x, target }))}
         onFinish={() => {
+          const sc = computeScore(st.match, st.rules);
+          setFinal({
+            court: st.sport === 'padel' ? 'Padel' : 'Badminton',
+            namesA: st.nameA,
+            namesB: st.nameB,
+            playersA: [],
+            playersB: [],
+            a: sc.a,
+            b: sc.b,
+            detail: st.rules.kind === 'sets' || st.rules.kind === 'games' ? scoreSummary(sc, st.rules).replace(/-/g, '–') : '',
+            winner: sc.winner === 'a' || sc.winner === 'b' ? sc.winner : null,
+            sent: true,
+          });
           fireworks();
-          toast('Match selesai. Skor lokal tidak tersimpan ke sesi.');
-          upd(() => fresh());
         }}
         finishLabel="Selesai & mulai match baru"
       />

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { rulesLabel } from '../../shared/formats.ts';
 import { autoServer, computeScore } from '../../shared/scoring.ts';
-import type { Match, ScoreRules, Side, Sport } from '../../shared/types.ts';
+import type { Match, Player, ScoreRules, Side, Sport } from '../../shared/types.ts';
 import { Ball, Check, Reset, Shuttle, Swap, Undo } from './Icons.tsx';
-import { Sheet, Stepper } from './ui.tsx';
+import { Avatar, Sheet, Stepper } from './ui.tsx';
 import { VoiceControl, voiceSupported } from './VoiceControl.tsx';
 
 export interface BoardHandlers {
@@ -23,6 +23,9 @@ interface Props extends BoardHandlers {
   match: Match;
   namesA: string;
   namesB: string;
+  /** Pemain tiap tim: tampil avatar kecil di samping nama (papan wasit sesi). */
+  playersA?: Player[];
+  playersB?: Player[];
   readOnly?: boolean;
   requireWinner?: boolean;
   finishLabel?: string;
@@ -89,7 +92,18 @@ export function ScoreBoard(p: Props) {
                   )
                 )}
               </div>
-              <div className="names">{side === 'a' ? p.namesA : p.namesB}</div>
+              {(side === 'a' ? p.playersA : p.playersB)?.length ? (
+                <div className="names with-av">
+                  {(side === 'a' ? p.playersA : p.playersB)!.map((pl) => (
+                    <span key={pl.id} className="name-av">
+                      <Avatar name={pl.name} gender={pl.gender} id={pl.id} avatar={pl.avatar} />
+                      <span className="truncate">{pl.name}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="names">{side === 'a' ? p.namesA : p.namesB}</div>
+              )}
               <button className="tap" disabled={p.readOnly || st.done} onClick={() => tap(side)} aria-label={`Tambah ${pointUnit} tim ${side.toUpperCase()}`}>
                 <span key={value(side)} className="bignum roll">
                   {value(side)}

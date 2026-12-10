@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import './styles.css';
 import { Loader, ToastProvider } from './components/ui.tsx';
 import { initLayout } from './layout.ts';
+import { startUpdateCheck } from './update.ts';
 import { Home } from './pages/Home.tsx';
 import { CreateSession } from './pages/CreateSession.tsx';
 import { SessionPage } from './pages/SessionPage.tsx';
@@ -30,6 +31,8 @@ if (location.search.includes('_r=')) {
 
 // Mode tampilan (HP / desktop) sebelum halaman pertama digambar.
 initLayout();
+// Versi baru setelah deploy → muat ulang (halaman lama di HP tidak tertinggal).
+startUpdateCheck();
 
 function NotFound() {
   return (
