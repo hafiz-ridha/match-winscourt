@@ -1,4 +1,4 @@
-import { avatarFits } from '../shared/avatars.ts';
+import { avatarFits, safePhoto } from '../shared/avatars.ts';
 import { busyPlayers, currentRound, ensureRounds, initBracket, nextRoundNo, regenerateFuture, roundDone, tidyRoundNumbers } from '../shared/engine.ts';
 import { formatInfo, MAX_COURTS } from '../shared/formats.ts';
 import { matchScore } from '../shared/standings.ts';
@@ -134,10 +134,30 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       hostOnly();
       const names: string[] = (Array.isArray(a.names) ? a.names : []).map(cleanName).filter(Boolean);
       const existing = new Set(s.players.map((p) => normalizeName(p.name)));
+      const level = LEVELS.includes(a.level) ? a.level : 1;
       for (const n of names.slice(0, 100)) {
         if (existing.has(normalizeName(n))) continue;
         existing.add(normalizeName(n));
-        s.players.push(newPlayer(n, { gender: a.gender === 'F' ? 'F' : 'M', level: LEVELS.includes(a.level) ? a.level : 1 }));
+        s.players.push(newPlayer(n, { gender: a.gender === 'F' ? 'F' : 'M', level }));
+      }
+      // Import dari Reclub: nama, gender & foto per pemain. Sudah ada (id Reclub / nama sama) = foto diperbarui saja.
+      const list: Record<string, unknown>[] = Array.isArray(a.players) ? a.players.slice(0, 100) : [];
+      for (const x of list) {
+        const n = cleanName(String(x?.name ?? ''));
+        if (!n) continue;
+        const rid = Number.isSafeInteger(x.reclub) ? (x.reclub as number) : undefined;
+        const photo = safePhoto(x.photo);
+        const same = s.players.find((p) => (rid !== undefined && p.reclub === rid) || normalizeName(p.name) === normalizeName(n));
+        if (same) {
+          if (photo && !same.photo) same.photo = photo;
+          if (rid !== undefined && same.reclub === undefined) same.reclub = rid;
+          continue;
+        }
+        const g = x.gender === 'F' || x.gender === 'M' ? x.gender : a.gender === 'F' ? 'F' : 'M';
+        const p = newPlayer(n, { gender: g, level });
+        if (photo) p.photo = photo;
+        if (rid !== undefined) p.reclub = rid;
+        s.players.push(p);
       }
       regenerateFuture(s);
       break;
@@ -159,7 +179,11 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       if ('pair' in patch) p.pair = patch.pair ? String(patch.pair) : undefined;
       if ('club' in patch) p.club = patch.club === 'A' || patch.club === 'B' ? patch.club : undefined;
       if ('guest' in patch) p.guest = !!patch.guest;
-      if ('avatar' in patch && avatarFits(patch.avatar, p.gender)) p.avatar = patch.avatar;
+      if ('avatar' in patch && avatarFits(patch.avatar, p.gender)) {
+        p.avatar = patch.avatar;
+        p.photo = undefined; // memilih avatar chibi = tidak memakai foto lagi
+      }
+      if ('photo' in patch && !patch.photo) p.photo = undefined;
       // Gender berubah: avatar lama dari set gender lain dilepas (kembali ke avatar bawaan gender baru).
       if (p.avatar !== undefined && !avatarFits(p.avatar, p.gender)) p.avatar = undefined;
       regenerateFuture(s);
@@ -171,6 +195,7 @@ export function applyAction(s: Session, a: Record<string, any>, role: Role): voi
       if (!role.host && role.playerId !== p.id) fail('Kamu hanya bisa mengganti avatarmu sendiri', 403);
       if (!avatarFits(a.avatar, p.gender)) fail(p.gender === 'F' ? 'Pilih avatar dari set putri' : 'Pilih avatar dari set putra');
       p.avatar = a.avatar;
+      p.photo = undefined;
       break;
     }
     case 'resetPin': {

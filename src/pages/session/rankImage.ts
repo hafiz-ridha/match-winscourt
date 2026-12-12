@@ -26,7 +26,7 @@ function clip(ctx: CanvasRenderingContext2D, s: string, max: number) {
   return t + '…';
 }
 
-export function drawRankImage(s: Session, list: Standing[], title: string, faces?: Map<string, HTMLImageElement[]>): HTMLCanvasElement {
+export function drawRankImage(s: Session, list: Standing[], title: string, faces?: Map<string, CanvasImageSource[]>): HTMLCanvasElement {
   const W = 1080;
   const P = 72;
   const rows = list.slice(0, MAX_ROWS);

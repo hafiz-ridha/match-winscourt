@@ -1,7 +1,7 @@
 import { formatInfo } from '../../../shared/formats.ts';
 import { matchScore, playerStandings, teamStandings } from '../../../shared/standings.ts';
 import { avatarOf } from '../../../shared/avatars.ts';
-import { chibiImage } from '../../components/ChibiHead.tsx';
+import { playerImage } from '../../components/ChibiHead.tsx';
 import { drawMedal } from '../../components/Medal.tsx';
 import { championText, podiumFaces, podiumOf } from './podium.ts';
 import { scoreSummary } from '../../../shared/scoring.ts';
@@ -135,12 +135,12 @@ export async function podiumImage(s: Session): Promise<Blob> {
   g.fillStyle = 'rgba(255,255,255,0.6)';
   g.fillText(pod.club ? (pod.club.winner ? `CLUB VS CLUB · KLUB ${pod.club.winner} MENANG (${pod.club.a}–${pod.club.b})` : `CLUB VS CLUB · SERI ${pod.club.a}–${pod.club.b}`) : live ? 'JUARA SEMENTARA · SESI MASIH BERJALAN' : 'JUARA SESI', W / 2, 330);
   // Avatar chibi juara (gagal dimuat = tanpa avatar, gambar tetap jadi).
-  const faces = new Map<number, HTMLImageElement[]>();
+  const faces = new Map<number, CanvasImageSource[]>();
   await Promise.all(
     pod.list.map(async (e) => {
       const ps = podiumFaces(e).map((id) => s.players.find((p) => p.id === id)).filter((p) => !!p);
       try {
-        faces.set(e.rank, await Promise.all(ps.map((p) => chibiImage(avatarOf(p), p.gender === 'F' ? '#2BC58A' : '#C6FF3D'))));
+        faces.set(e.rank, await Promise.all(ps.map((p) => playerImage({ photo: p.photo, gender: p.gender, index: avatarOf(p) }))));
       } catch {
         faces.set(e.rank, []);
       }

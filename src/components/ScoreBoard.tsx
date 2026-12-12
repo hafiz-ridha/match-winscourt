@@ -96,7 +96,7 @@ export function ScoreBoard(p: Props) {
                 <div className="names with-av">
                   {(side === 'a' ? p.playersA : p.playersB)!.map((pl) => (
                     <span key={pl.id} className="name-av">
-                      <Avatar name={pl.name} gender={pl.gender} id={pl.id} avatar={pl.avatar} />
+                      <Avatar name={pl.name} gender={pl.gender} id={pl.id} avatar={pl.avatar} photo={pl.photo} />
                       <span className="truncate">{pl.name}</span>
                     </span>
                   ))}

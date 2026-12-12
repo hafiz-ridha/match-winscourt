@@ -130,7 +130,16 @@ export const api = {
   join: (slug: string, body: Record<string, unknown>) =>
     req<{ token: string; playerId: string; session: Session }>(`/s/${slug}/join`, { method: 'POST', body, slug }),
   remove: (slug: string) => req<{ ok: boolean }>(`/s/${slug}`, { method: 'DELETE', slug }),
+  reclub: (url: string) => req<ReclubMeet>('/reclub', { method: 'POST', body: { url } }),
 };
+
+/** Peserta meet Reclub (lihat server/reclub.ts). */
+export interface ReclubMeet {
+  code: string;
+  name: string;
+  start?: number;
+  players: { rid: number; name: string; gender?: 'M' | 'F'; photo?: string; status: 'joined' | 'waitlist'; host: boolean }[];
+}
 
 /** Sesi live: ambil sekali lalu dengarkan perubahan lewat SSE. */
 export function useLiveSession(slug: string) {

@@ -37,6 +37,10 @@ export interface Player {
   guest?: boolean;
   /** Avatar chibi pilihan pemain (indeks shared/avatars.ts). Kosong = avatar bawaan dari id. */
   avatar?: number;
+  /** Foto profil (import dari Reclub). Diutamakan di atas avatar chibi; gagal dimuat = kembali ke chibi. */
+  photo?: string;
+  /** userId Reclub: mencegah pemain dobel saat import ulang. */
+  reclub?: number;
   joinedAt: number;
 }
 

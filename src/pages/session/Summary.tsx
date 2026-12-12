@@ -1,5 +1,5 @@
 import { avatarOf } from '../../../shared/avatars.ts';
-import { ChibiAvatar } from '../../components/ChibiHead.tsx';
+import { ChibiAvatar, PlayerFace } from '../../components/ChibiHead.tsx';
 import { useMemo, useState } from 'react';
 import { formatInfo, isManualBooking } from '../../../shared/formats.ts';
 import { keepUntil } from '../../../shared/schedule.ts';
@@ -144,7 +144,7 @@ function PodiumStep({ s, e }: { s: Session; e: PodiumEntry }) {
         <div className="podium-avatar">
           <span className={`podium-faces n${Math.max(1, faces.length)}`}>
             {faces.length ? (
-              faces.map((p) => <ChibiAvatar key={p.id} index={avatarOf(p)} band={p.gender === 'F' ? 'var(--mint)' : 'var(--lime)'} title={p.name} />)
+              faces.map((p) => <PlayerFace key={p.id} index={avatarOf(p)} photo={p.photo} band={p.gender === 'F' ? 'var(--mint)' : 'var(--lime)'} title={p.name} />)
             ) : (
               <ChibiAvatar index={0} />
             )}

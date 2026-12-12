@@ -14,6 +14,7 @@ import { adminHooks, adminRouter } from './admin.ts';
 import { emailDomainVerdict } from './mailcheck.ts';
 import { emailDomain, emailIssue, phoneIssue } from '../shared/contact.ts';
 import { modelsRouter } from './models.ts';
+import { fetchReclub, reclubCode, type ReclubMeet } from './reclub.ts';
 
 const app = express();
 app.use(express.json({ limit: '200kb' }));
@@ -405,6 +406,28 @@ api.post('/s/:slug/action', (req, res) => {
   applyAction(s, body, role);
   save(s);
   res.json({ session: publicSession(s, role.host) });
+});
+
+/**
+ * Import peserta dari link Reclub (host saja). Halaman Reclub diambil dari server karena browser tidak boleh
+ * membacanya langsung (CORS). Hasil disimpan sebentar agar tidak membebani Reclub; dibatasi per host.
+ */
+const reclubCache = new Map<string, { at: number; meet: ReclubMeet }>();
+const reclubHits = new Map<string, { n: number; reset: number }>();
+api.post('/reclub', async (req, res) => {
+  const host = requireHost(req);
+  const now = Date.now();
+  const hit = reclubHits.get(host.id);
+  if (hit && hit.reset > now && hit.n >= 30) throw new HttpError(429, 'Terlalu sering. Coba lagi beberapa menit lagi.');
+  reclubHits.set(host.id, hit && hit.reset > now ? { n: hit.n + 1, reset: hit.reset } : { n: 1, reset: now + 10 * 60_000 });
+  const code = reclubCode(String(req.body?.url ?? ''));
+  if (!code) throw new HttpError(400, 'Link Reclub tidak valid. Contoh: https://reclub.co/m/NKVROU');
+  const cached = reclubCache.get(code);
+  if (cached && now - cached.at < 60_000) return res.json(cached.meet);
+  const meet = await fetchReclub(code);
+  reclubCache.set(code, { at: now, meet });
+  if (reclubCache.size > 200) reclubCache.delete(reclubCache.keys().next().value!);
+  res.json(meet);
 });
 
 api.post('/s/:slug/join', (req, res) => {

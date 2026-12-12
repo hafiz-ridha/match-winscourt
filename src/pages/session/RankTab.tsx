@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Download, Lock, Share, Trophy } from '../../components/Icons.tsx';
 import { Medal } from '../../components/Medal.tsx';
 import { Avatar, useToast } from '../../components/ui.tsx';
-import { chibiImage } from '../../components/ChibiHead.tsx';
+import { playerImage } from '../../components/ChibiHead.tsx';
 import { avatarOf } from '../../../shared/avatars.ts';
 import { drawRankImage, rankFileName } from './rankImage.ts';
 import { podiumFileName, podiumImage, type Ctx } from './helpers.ts';
@@ -65,7 +65,7 @@ export function StandingsTable({
                   {membersOf(s, x.id).length > 0 && (
                     <span className="av-stack">
                       {membersOf(s, x.id).map((p) => (
-                        <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                        <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
                       ))}
                     </span>
                   )}
@@ -177,7 +177,7 @@ function ShareRank({ s, list, title }: { s: Session; list: Standing[]; title: st
   const sig =
     title +
     s.name +
-    JSON.stringify(list.map((x) => [x.name, x.played, x.won, x.draw, x.lost, x.total, membersOf(s, x.id).map((p) => `${p.gender}${p.avatar ?? ''}`)]));
+    JSON.stringify(list.map((x) => [x.name, x.played, x.won, x.draw, x.lost, x.total, membersOf(s, x.id).map((p) => `${p.gender}${p.avatar ?? ''}${p.photo ?? ''}`)]));
   return (
     <PreparedShare
       sig={sig}
@@ -187,12 +187,12 @@ function ShareRank({ s, list, title }: { s: Session; list: Standing[]; title: st
       done="Gambar peringkat diunduh"
       make={async () => {
         // Avatar tiap baris (pemain, atau anggota tim) digambar ke kanvas.
-        const faces = new Map<string, HTMLImageElement[]>();
+        const faces = new Map<string, CanvasImageSource[]>();
         await Promise.all(
           list.slice(0, 24).map(async (x) => {
             try {
               const ps = membersOf(s, x.id);
-              faces.set(x.id, await Promise.all(ps.map((p) => chibiImage(avatarOf(p), p.gender === 'F' ? '#2BC58A' : '#C6FF3D', 160))));
+              faces.set(x.id, await Promise.all(ps.map((p) => playerImage({ photo: p.photo, gender: p.gender, index: avatarOf(p) }, 160))));
             } catch {
               /* tanpa avatar */
             }
@@ -213,7 +213,7 @@ function SharePodium({ s }: { s: Session }) {
     s.name +
     JSON.stringify(pod) +
     JSON.stringify(playerStandings(s).slice(3, 7).map((x) => [x.name, x.total, x.won])) +
-    JSON.stringify(pod.list.flatMap((e) => podiumFaces(e)).map((id) => s.players.find((p) => p.id === id)).map((p) => `${p?.gender}${p?.avatar ?? ''}`));
+    JSON.stringify(pod.list.flatMap((e) => podiumFaces(e)).map((id) => s.players.find((p) => p.id === id)).map((p) => `${p?.gender}${p?.avatar ?? ''}${p?.photo ?? ''}`));
   return (
     <PreparedShare
       sig={sig}

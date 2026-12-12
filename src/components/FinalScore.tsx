@@ -36,7 +36,7 @@ export function FinalScore({ f, onClose, actionLabel = 'Kembali ke ronde' }: { f
   const faces = (ps: Player[]) => ps.length > 0 && (
     <span className="av-stack">
       {ps.map((p) => (
-        <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+        <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
       ))}
     </span>
   );
@@ -56,7 +56,7 @@ export function FinalScore({ f, onClose, actionLabel = 'Kembali ke ronde' }: { f
           <div className="final-winner">
             <span className={`final-win-faces${winners.length ? '' : ' none'}`}>
               {winners.map((p) => (
-                <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                <Avatar key={p.id} name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
               ))}
               <span className="final-trophy" aria-hidden>
                 <Trophy size={18} />

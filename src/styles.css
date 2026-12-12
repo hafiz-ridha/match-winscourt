@@ -4011,3 +4011,55 @@ input[type='range'] {
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
+/* Foto profil (import Reclub) di dalam kotak avatar */
+.avatar.photo {
+  overflow: hidden;
+  background: var(--surface);
+}
+.avatar.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+img.photo-face {
+  object-fit: cover;
+  border-radius: 30%;
+  display: block;
+}
+/* Import Reclub */
+.reclub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 46vh;
+  overflow: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.reclub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.reclub-row:hover {
+  background: var(--surface);
+}
+.reclub-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--lime-deep);
+  flex: none;
+}
+.reclub-row .avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.reclub-row.dup {
+  opacity: 0.5;
+  cursor: default;
+}

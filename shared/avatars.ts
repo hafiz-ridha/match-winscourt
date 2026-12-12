@@ -83,3 +83,10 @@ export function avatarOf(p: { id?: string; name?: string; gender?: AvatarGender;
   const pool = avatarsFor(p.gender);
   return pool[h % pool.length];
 }
+
+/** Hanya foto dari CDN Reclub yang disimpan (tidak menyimpan URL sembarang). */
+export function safePhoto(url: unknown): string | undefined {
+  if (typeof url !== 'string' || url.length > 300) return undefined;
+  return /^https:\/\/(assets|media)\.reclub\.co\/[\w./%-]+(\?[\w=&.%-]*)?$/.test(url) ? url : undefined;
+}
+

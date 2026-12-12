@@ -314,9 +314,9 @@ function UpcomingRound({
         const p = s.players.find((x) => x.id === id);
         return (
           <div key={id} className={`up-player${id === playerId ? ' me' : ''}`}>
-            {!right && <Avatar name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} />}
+            {!right && <Avatar name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} photo={p?.photo} />}
             <span className="truncate">{p?.name ?? '?'}</span>
-            {right && <Avatar name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} />}
+            {right && <Avatar name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} photo={p?.photo} />}
           </div>
         );
       })}
@@ -391,7 +391,7 @@ function History({ s, rounds }: { s: Session; rounds: Session['rounds'] }) {
       <span className="av-stack">
         {ids.map((id) => {
           const p = s.players.find((x) => x.id === id);
-          return <Avatar key={id} name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} />;
+          return <Avatar key={id} name={p?.name ?? '?'} gender={p?.gender} id={p?.id} avatar={p?.avatar} photo={p?.photo} />;
         })}
       </span>
       <span className="truncate">{teamNames(s, ids)}</span>

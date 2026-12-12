@@ -1,5 +1,5 @@
 import { avatarOf } from '../../../shared/avatars.ts';
-import { AvatarPicker, ChibiAvatar } from '../../components/ChibiHead.tsx';
+import { AvatarPicker, PlayerFace } from '../../components/ChibiHead.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Link } from 'react-router-dom';
@@ -9,6 +9,8 @@ import type { Gender, Level, Player, PlayerStatus } from '../../../shared/types.
 import { Plus, Share, Tv, Users, Whistle } from '../../components/Icons.tsx';
 import { Avatar, copyText, LevelBars, Seg, Sheet, Switch, useRun, useToast } from '../../components/ui.tsx';
 import { refereeUrl, sessionUrl, type Ctx } from './helpers.ts';
+import { api, type ReclubMeet } from '../../api.ts';
+import { normalizeName } from '../../../shared/util.ts';
 
 const STATUS_LABEL: Record<PlayerStatus, string> = {
   waitlist: 'Menunggu',
@@ -126,7 +128,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
       {me && (
         <div className="banner banner-lime row" style={{ gap: 12 }}>
           <span className="me-avatar">
-            <ChibiAvatar index={avatarOf(me)} size={44} band={me.gender === 'F' ? 'var(--mint)' : 'var(--lime)'} />
+            <PlayerFace index={avatarOf(me)} photo={me.photo} size={44} band={me.gender === 'F' ? 'var(--mint)' : 'var(--lime)'} />
           </span>
           <span className="grow">
             Kamu terdaftar sebagai <b>{me.name}</b> · {STATUS_LABEL[me.status]} · {levelName(me.level)}
@@ -164,7 +166,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
           <div className="plist">
             {waitlist.map((p) => (
               <div key={p.id} className="prow">
-                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
                 <div className="grow">
                   <b className="small">{p.name}</b>
                   <div className="tiny mute">
@@ -263,7 +265,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
           <div className="plist">
             {outlist.map((p) => (
               <div key={p.id} className="prow">
-                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
                 <div className="grow">
                   <b className="small truncate">{p.name}</b>
                   <div className="tiny mute">
@@ -301,7 +303,7 @@ export function PlayersTab({ ctx }: { ctx: Ctx }) {
 function PlayerRow({ p, played, mine, clubs, onEdit, onOut, busy }: { p: Player; played: number; mine: boolean; clubs: boolean; onEdit?: () => void; onOut?: () => void; busy?: boolean }) {
   return (
     <div className="prow" style={mine ? { background: 'rgba(198,255,61,0.14)', borderRadius: 12, padding: '10px 6px' } : undefined}>
-      <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+      <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
       <div className="grow">
         <div className="row" style={{ gap: 6 }}>
           <b className="small truncate">{p.name}</b>
@@ -338,8 +340,21 @@ function AddPlayers({ ctx, open, onClose }: { ctx: Ctx; open: boolean; onClose: 
     .split(/\n|,/)
     .map((x) => x.replace(/^\s*\d+[.)]\s*/, '').trim())
     .filter(Boolean);
+  const [mode, setMode] = useState<'text' | 'reclub'>('text');
   return (
     <Sheet open={open} onClose={onClose} title="Tambah pemain">
+      <Seg
+        value={mode}
+        onChange={setMode}
+        options={[
+          { v: 'text', label: 'Tulis nama' },
+          { v: 'reclub', label: 'Dari Reclub' },
+        ]}
+      />
+      {mode === 'reclub' ? (
+        <ReclubImport ctx={ctx} level={level} onDone={onClose} />
+      ) : (
+      <>
       <textarea className="textarea" value={text} onChange={(e) => setText(e.target.value)} placeholder={'Satu nama per baris.\nBisa tempel daftar dari WhatsApp: "1. Ayu"'} autoFocus />
       <div className="field">
         <span className="label">Gender default</span>
@@ -370,7 +385,131 @@ function AddPlayers({ ctx, open, onClose }: { ctx: Ctx; open: boolean; onClose: 
       >
         Tambah {names.length || ''} pemain
       </button>
+      </>
+      )}
     </Sheet>
+  );
+}
+
+/**
+ * Import peserta dari link meet Reclub: nama, gender & foto profil. Peserta daftar tunggu tidak dicentang
+ * otomatis; yang sudah ada di sesi (nama / akun Reclub sama) dilewati.
+ */
+function ReclubImport({ ctx, level: level0, onDone }: { ctx: Ctx; level: Level; onDone: () => void }) {
+  const { s } = ctx;
+  const [url, setUrl] = useState('');
+  const [meet, setMeet] = useState<ReclubMeet | null>(null);
+  const [pick, setPick] = useState<Set<number>>(new Set());
+  const [level, setLevel] = useState<Level>(level0);
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { run, busy } = useRun();
+  const have = (x: ReclubMeet['players'][number]) => s.players.find((p) => p.reclub === x.rid || normalizeName(p.name) === normalizeName(x.name));
+  const load = async () => {
+    setErr('');
+    setLoading(true);
+    try {
+      const m = await api.reclub(url);
+      setMeet(m);
+      setPick(new Set(m.players.filter((x) => x.status === 'joined' && !have(x)).map((x) => x.rid)));
+      if (!m.players.length) setErr('Belum ada peserta di meet ini.');
+    } catch (e) {
+      setErr((e as Error).message);
+      setMeet(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const toggle = (rid: number) =>
+    setPick((prev) => {
+      const n = new Set(prev);
+      if (n.has(rid)) n.delete(rid);
+      else n.add(rid);
+      return n;
+    });
+  const chosen = meet?.players.filter((x) => pick.has(x.rid)) ?? [];
+  const joined = meet?.players.filter((x) => x.status === 'joined') ?? [];
+  const waiting = meet?.players.filter((x) => x.status !== 'joined') ?? [];
+  const row = (x: ReclubMeet['players'][number]) => {
+    const dup = have(x);
+    return (
+      <label key={x.rid} className={`reclub-row${dup ? ' dup' : ''}`}>
+        <input type="checkbox" checked={pick.has(x.rid)} disabled={!!dup} onChange={() => toggle(x.rid)} />
+        <Avatar name={x.name} gender={x.gender} id={String(x.rid)} photo={x.photo} />
+        <span className="grow truncate">
+          <b>{x.name}</b>
+          {x.host && <span className="chip tiny" style={{ marginLeft: 6 }}>Host</span>}
+        </span>
+        <span className="tiny mute">{dup ? 'Sudah ada' : x.gender === 'F' ? '♀' : x.gender === 'M' ? '♂' : ''}</span>
+      </label>
+    );
+  };
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="field">
+        <span className="label">Link meet Reclub</span>
+        <div className="row">
+          <input
+            className="input"
+            inputMode="url"
+            placeholder="https://reclub.co/m/KODE"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && url.trim() && !loading && load()}
+            autoFocus
+          />
+          <button className="btn btn-dark" disabled={!url.trim() || loading} onClick={load}>
+            {loading ? 'Mengambil…' : 'Ambil'}
+          </button>
+        </div>
+        <p className="hint">Nama, gender, dan foto profil diambil dari halaman meet Reclub. Meet harus publik.</p>
+      </div>
+      {err && <div className="banner banner-warn small">{err}</div>}
+      {meet && meet.players.length > 0 && (
+        <>
+          <div className="row-between">
+            <b className="small truncate">{meet.name || `Meet ${meet.code}`}</b>
+            <span className="tiny mute">
+              {joined.length} ikut{waiting.length ? ` · ${waiting.length} menunggu` : ''}
+            </span>
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn btn-ghost btn-xs" onClick={() => setPick(new Set(meet.players.filter((x) => !have(x)).map((x) => x.rid)))}>
+              Pilih semua
+            </button>
+            <button className="btn btn-ghost btn-xs" onClick={() => setPick(new Set())}>
+              Kosongkan
+            </button>
+          </div>
+          <div className="reclub-list">
+            {joined.map(row)}
+            {waiting.length > 0 && <div className="eyebrow" style={{ marginTop: 6 }}>Daftar tunggu / belum dikonfirmasi</div>}
+            {waiting.map(row)}
+          </div>
+          <div className="field">
+            <span className="label">Level</span>
+            <Seg value={level} onChange={(v) => setLevel(v as Level)} options={LEVELS.map((l) => ({ v: l.v as Level, label: l.name }))} />
+          </div>
+          <button
+            className="btn btn-primary btn-block"
+            disabled={busy || !chosen.length}
+            onClick={() =>
+              run(async () => {
+                await ctx.act({
+                  type: 'addPlayers',
+                  names: [],
+                  level,
+                  players: chosen.map((x) => ({ name: x.name, gender: x.gender, photo: x.photo, reclub: x.rid })),
+                });
+                onDone();
+              }, `${chosen.length} pemain dari Reclub ditambahkan`)
+            }
+          >
+            Tambah {chosen.length || ''} pemain
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

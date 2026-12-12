@@ -129,7 +129,7 @@ export function Join() {
           <div className="plist">
             {list.map((p) => (
               <div key={p.id} className="prow">
-                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+                <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
                 <div className="grow">
                   <b className="small">{p.name}</b>
                   <div className="tiny mute">

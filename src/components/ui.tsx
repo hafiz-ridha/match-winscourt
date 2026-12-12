@@ -182,11 +182,17 @@ export function LevelBars({ level }: { level: number }) {
   );
 }
 
-/** Avatar chibi pemain (pilihan sendiri, atau bawaan yang stabil dari id/nama). */
-export function Avatar({ name, gender, id, avatar }: { name: string; gender?: 'M' | 'F'; id?: string; avatar?: number }) {
+/** Avatar pemain: foto (import Reclub) bila ada, selain itu avatar chibi (pilihan sendiri / bawaan dari id). */
+export function Avatar({ name, gender, id, avatar, photo }: { name: string; gender?: 'M' | 'F'; id?: string; avatar?: number; photo?: string }) {
+  const [broken, setBroken] = useState(false);
+  const usePhoto = !!photo && !broken;
   return (
-    <span className={`avatar ${gender === 'F' ? 'f' : 'm'}`}>
-      <ChibiAvatar index={avatarOf({ id, name, gender, avatar })} band={gender === 'F' ? 'var(--mint)' : 'var(--lime)'} />
+    <span className={`avatar ${gender === 'F' ? 'f' : 'm'}${usePhoto ? ' photo' : ''}`}>
+      {usePhoto ? (
+        <img src={photo} alt="" loading="lazy" decoding="async" crossOrigin="anonymous" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      ) : (
+        <ChibiAvatar index={avatarOf({ id, name, gender, avatar })} band={gender === 'F' ? 'var(--mint)' : 'var(--lime)'} />
+      )}
     </span>
   );
 }

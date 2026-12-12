@@ -38,7 +38,7 @@ export function RefereePicker({ ctx, m, onClose }: { ctx: Ctx; m: Match; onClose
         <div className="plist">
           {list.map(({ player: p, inRounds, busyRef }, i) => (
             <div key={p.id} className="prow">
-              <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} />
+              <Avatar name={p.name} gender={p.gender} id={p.id} avatar={p.avatar} photo={p.photo} />
               <div className="grow">
                 <div className="row" style={{ gap: 6 }}>
                   <b className="small truncate">{p.name}</b>

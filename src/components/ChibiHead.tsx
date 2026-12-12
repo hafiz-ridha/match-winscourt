@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { AVATARS, avatarsFor, type AvatarGender, type AvatarPreset } from '../../shared/avatars.ts';
@@ -166,6 +167,14 @@ export function ChibiAvatar({ index, size = 36, band = 'var(--lime)', className 
   );
 }
 
+/** Wajah pemain tanpa kotak: foto (Reclub) bila ada, selain itu chibi. Ukuran mengikuti kelas .chibi-avatar. */
+export function PlayerFace({ index, photo, size = 36, band, title }: { index: number; photo?: string; size?: number; band?: string; title?: string }) {
+  const [broken, setBroken] = useState(false);
+  if (photo && !broken)
+    return <img className="chibi-avatar photo-face" src={photo} width={size} height={size} alt={title ?? ''} crossOrigin="anonymous" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  return <ChibiAvatar index={index} size={size} band={band} title={title} />;
+}
+
 /** Kisi pilihan avatar chibi, hanya dari set gender pemain. */
 export function AvatarPicker({ value, onChange, gender, disabled = false }: { value: number; onChange: (v: number) => void; gender: AvatarGender | undefined; disabled?: boolean }) {
   const band = gender === 'F' ? 'var(--mint)' : 'var(--lime)';
@@ -197,4 +206,43 @@ export async function chibiImage(index: number, band: string, px = 256): Promise
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
   return img;
+}
+
+/**
+ * Gambar wajah pemain untuk kanvas (gambar juara / peringkat yang dibagikan): foto Reclub dipotong persegi
+ * dengan sudut membulat, atau avatar chibi bila tidak ada foto / foto gagal dimuat.
+ */
+export async function playerImage(p: { photo?: string; gender?: 'M' | 'F'; index: number }, px = 256): Promise<CanvasImageSource> {
+  const band = p.gender === 'F' ? '#2BC58A' : '#C6FF3D';
+  if (p.photo) {
+    // Coba URL asli; bila gagal (mis. tersimpan di cache tanpa CORS), coba sekali lagi dengan URL berbeda.
+    for (const src of [p.photo, `${p.photo}${p.photo.includes('?') ? '&' : '?'}cors=1`]) {
+      try {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
+        img.src = src;
+        await Promise.race([img.decode(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+        const c = document.createElement('canvas');
+        c.width = c.height = px;
+        const g = c.getContext('2d')!;
+        const r = px * 0.3;
+        g.beginPath();
+        g.moveTo(r, 0);
+        g.arcTo(px, 0, px, px, r);
+        g.arcTo(px, px, 0, px, r);
+        g.arcTo(0, px, 0, 0, r);
+        g.arcTo(0, 0, px, 0, r);
+        g.closePath();
+        g.clip();
+        const s = Math.min(img.naturalWidth, img.naturalHeight);
+        g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, px, px);
+        g.getImageData(0, 0, 1, 1); // pastikan kanvas tidak "tercemar" (CORS); gagal → coba lagi / chibi
+        return c;
+      } catch {
+        /* coba berikutnya */
+      }
+    }
+  }
+  return chibiImage(p.index, band, px);
 }
